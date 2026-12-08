@@ -1200,53 +1200,54 @@ footer[id] {
 }
 .rate-preview {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: 70;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(11, 20, 22, 0.24);
+  width: 224px;
+
+  overflow: hidden;
+  box-shadow:
+    0 22px 50px rgba(11, 20, 22, 0.32),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition:
-    opacity 200ms ease,
-    visibility 0s linear 220ms;
+    opacity 170ms ease,
+    visibility 0s linear 190ms;
 }
 .rate-preview.is-visible {
   opacity: 1;
   visibility: visible;
-  transition: opacity 200ms ease;
+  transition: opacity 170ms ease;
 }
 .rate-preview img {
   display: block;
-  width: min(52vw, 620px, calc(74vh * 4 / 3));
-  aspect-ratio: 4 / 3;
+  width: 100%;
+  height: 148px;
   object-fit: cover;
-  border-radius: 18px;
-  box-shadow:
-    0 40px 100px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.14);
-  animation: rate-preview-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rate-preview-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes rate-preview-in {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.94);
+    transform: translateY(10px) scale(0.95);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .rate-preview,
+  .rate-preview img {
+    animation: none;
+    transition: none;
+  }
+}
 @media (hover: none) {
   .rate-preview {
     display: none;
-  }
-}
-@media (max-width: 767px) {
-  .rate-preview img {
-    width: min(84vw, 460px, calc(70vh * 4 / 3));
   }
 }
 .gear-details {

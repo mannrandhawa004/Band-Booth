@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Maximize2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DAY_RATE, EXTRAS, GALLERY, ROOMS, ROOM_VIDEOS, type Room } from "../data";
@@ -234,6 +234,21 @@ export function Gallery({
 
 export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
   const [hovered, setHovered] = useState<Room | null>(null);
+  const preview = useRef<HTMLDivElement>(null);
+
+  function placePreview(event: { clientX: number; clientY: number }) {
+    const element = preview.current;
+    if (!element) return;
+    const width = 224;
+    const height = 148;
+    const pad = 10;
+    let x = event.clientX - width / 2;
+    let y = event.clientY - height / 2;
+    x = Math.max(pad, Math.min(x, window.innerWidth - width - pad));
+    y = Math.max(pad, Math.min(y, window.innerHeight - height - pad));
+    element.style.left = `${Math.round(x)}px`;
+    element.style.top = `${Math.round(y)}px`;
+  }
 
   function warmPreviews() {
     ROOMS.forEach((room) => {
@@ -294,7 +309,11 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
                           ? "rate-row is-hovered"
                           : "rate-row"
                       }
-                      onMouseEnter={() => setHovered(room)}
+                      onMouseEnter={(event) => {
+                        setHovered(room);
+                        placePreview(event);
+                      }}
+                      onMouseMove={placePreview}
                       onMouseLeave={() => setHovered(null)}
                     >
                       <th scope="row">
@@ -358,6 +377,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
         </Reveal>
       </div>
       <div
+        ref={preview}
         className={hovered ? "rate-preview is-visible" : "rate-preview"}
         aria-hidden="true"
       >
