@@ -1,0 +1,77 @@
+.bands-section {
+  background: linear-gradient(145deg, var(--color-sage), var(--color-paper) 55%);
+}
+
+.bands-intro {
+  display: grid;
+  justify-items: start;
+  gap: 20px;
+  margin-bottom: clamp(32px, 5vw, 64px);
+}
+
+.bands-intro p {
+  max-width: 52ch;
+  color: var(--color-muted);
+  font-size: clamp(16px, 2vw, 20px);
+  line-height: 1.55;
+}
+
+.bands-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2.5vw, 32px);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.bands-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-line);
+  background: var(--color-paper);
+}
+
+.bands-card img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 590 / 646;
+  object-fit: cover;
+}
+
+.bands-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: clamp(16px, 2.5vw, 28px);
+}
+
+.bands-card h2 {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.bands-card p {
+  color: var(--color-muted);
+}
+
+.bands-card .text-link {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+@media (max-width: 760px) {
+  .bands-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .bands-grid {
+    grid-template-columns: 1fr;
+  }
+}

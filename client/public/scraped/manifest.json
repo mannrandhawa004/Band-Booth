@@ -1,0 +1,1199 @@
+{
+  "source": "https://www.thebandbooth.com.au/",
+  "scrapedAt": "2026-12-07T16:44:55.087Z",
+  "notes": "Original-resolution images and 1080p MP4s captured from the Wix marketing site. All scraped images were consolidated into client/public/images; images that duplicated an existing curated asset were skipped and are listed here with duplicateOf set to the kept file. Videos remain in client/public/scraped/videos.",
+  "pages": [
+    "https://www.thebandbooth.com.au/",
+    "https://www.thebandbooth.com.au/home",
+    "https://www.thebandbooth.com.au/services-4",
+    "https://www.thebandbooth.com.au/services-4-1",
+    "https://www.thebandbooth.com.au/general-6",
+    "https://www.thebandbooth.com.au/contact-3",
+    "https://www.thebandbooth.com.au/about-3",
+    "https://www.thebandbooth.com.au/bands/80s-revolution",
+    "https://www.thebandbooth.com.au/bands/the-cover-council",
+    "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo"
+  ],
+  "images": [
+    {
+      "kind": "image",
+      "mediaId": "01c3aff52f2a4dffa526d7a9843d46ea.png",
+      "file": "images/icon-instagram-alt.png",
+      "sourceUrl": "https://static.wixstatic.com/media/01c3aff52f2a4dffa526d7a9843d46ea.png",
+      "originalUrl": "https://static.wixstatic.com/media/01c3aff52f2a4dffa526d7a9843d46ea.png",
+      "pages": [
+        "contact-3"
+      ],
+      "alt": "Instagram",
+      "width": 200,
+      "height": 200,
+      "bytes": 21665,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/01c3aff52f2a4dffa526d7a9843d46ea.png",
+      "actualWidth": 200,
+      "actualHeight": 200,
+      "renderedWidth": 200,
+      "renderedHeight": 200,
+      "sha256": "a77d9274fc196cca0035dd2be4eca8b59577846eeedaf1571bb35a354845ebcd",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/contact-3"
+      ],
+      "originalFile": "icon-instagram-alt.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "0fdef751204647a3bbd7eaa2827ed4f9.png",
+      "file": "images/icon-facebook-alt.png",
+      "sourceUrl": "https://static.wixstatic.com/media/0fdef751204647a3bbd7eaa2827ed4f9.png",
+      "originalUrl": "https://static.wixstatic.com/media/0fdef751204647a3bbd7eaa2827ed4f9.png",
+      "pages": [
+        "contact-3"
+      ],
+      "alt": "Facebook",
+      "width": 200,
+      "height": 200,
+      "bytes": 833,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/0fdef751204647a3bbd7eaa2827ed4f9.png",
+      "actualWidth": 200,
+      "actualHeight": 200,
+      "renderedWidth": 200,
+      "renderedHeight": 200,
+      "sha256": "e8141d92078bba8a5d432c009a829c7acf6cc959869d4a81a4d949704d2ac0f4",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/contact-3"
+      ],
+      "originalFile": "icon-facebook-alt.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "11062b_1134a743c90247bd95970e575baa005cf000.jpg",
+      "file": "images/bands-80s-revolution-showreel-poster.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/11062b_1134a743c90247bd95970e575baa005cf000.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/11062b_1134a743c90247bd95970e575baa005cf000.jpg",
+      "pages": [
+        "bands-80s-revolution"
+      ],
+      "alt": "",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 329029,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/11062b_1134a743c90247bd95970e575baa005cf000.jpg",
+      "actualWidth": 1920,
+      "actualHeight": 1080,
+      "renderedWidth": 1920,
+      "renderedHeight": 1080,
+      "sha256": "2d4d0a69a455f9f9899291fc72c75992fe46729a9fd4fa92402ad05319560133",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/80s-revolution"
+      ],
+      "originalFile": "bands-80s-revolution-showreel-poster.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "1976873ddb6d472da9096b7386b80367.jpg",
+      "file": "images/services-4-concert-musicians.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/1976873ddb6d472da9096b7386b80367.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/1976873ddb6d472da9096b7386b80367.jpg",
+      "pages": [
+        "services-4"
+      ],
+      "alt": "Concert musicians",
+      "width": 5760,
+      "height": 3840,
+      "bytes": 7050547,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/1976873ddb6d472da9096b7386b80367.jpg",
+      "actualWidth": 5760,
+      "actualHeight": 3840,
+      "renderedWidth": 5760,
+      "renderedHeight": 3840,
+      "sha256": "4096801603bd85fe8240528a01f54be6cf29cba85efc423c1afe8e988cf1f4fb",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/services-4"
+      ],
+      "originalFile": "services-4-concert-musicians.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "22db839dd0a94a1c9dd91dafe2617dc1.png",
+      "file": "images/icon-google-places.png",
+      "sourceUrl": "https://static.wixstatic.com/media/22db839dd0a94a1c9dd91dafe2617dc1.png",
+      "originalUrl": "https://static.wixstatic.com/media/22db839dd0a94a1c9dd91dafe2617dc1.png",
+      "pages": [
+        "about-3",
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council",
+        "contact-3",
+        "general-6",
+        "home-root",
+        "home",
+        "services-4-1",
+        "services-4"
+      ],
+      "alt": "googlePlaces",
+      "width": 200,
+      "height": 200,
+      "bytes": 19685,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/22db839dd0a94a1c9dd91dafe2617dc1.png",
+      "actualWidth": 200,
+      "actualHeight": 200,
+      "renderedWidth": 200,
+      "renderedHeight": 200,
+      "sha256": "643b235ccdfe4410871bdf2f19f9f89194e2354074a8ed1e121677146cd4fcee",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3",
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council",
+        "https://www.thebandbooth.com.au/contact-3",
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/",
+        "https://www.thebandbooth.com.au/home",
+        "https://www.thebandbooth.com.au/services-4-1",
+        "https://www.thebandbooth.com.au/services-4"
+      ],
+      "originalFile": "icon-google-places.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_11d7c08d18134bef860e4e024a7e1251~mv2.png",
+      "file": "images/bands-the-cover-council-cover-band.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_11d7c08d18134bef860e4e024a7e1251~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_11d7c08d18134bef860e4e024a7e1251~mv2.png",
+      "pages": [
+        "bands-the-cover-council"
+      ],
+      "alt": "Cover Band",
+      "width": 2000,
+      "height": 2000,
+      "bytes": 5485535,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_11d7c08d18134bef860e4e024a7e1251~mv2.png",
+      "actualWidth": 2000,
+      "actualHeight": 2000,
+      "renderedWidth": 2000,
+      "renderedHeight": 2000,
+      "sha256": "480018ac38d610b8380d03a13cdb86e6675889d4747d162f3e7a540bd3228298",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "bands-the-cover-council-cover-band.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_299d35e2cf8e4826a92b241d45494191~mv2.jpg",
+      "file": "images/bands-the-cover-council-the-cover-council-pockets-2.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_299d35e2cf8e4826a92b241d45494191~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_299d35e2cf8e4826a92b241d45494191~mv2.jpg",
+      "pages": [
+        "bands-the-cover-council"
+      ],
+      "alt": "TCC- Pockets 2.jfif",
+      "width": 1568,
+      "height": 1046,
+      "bytes": 113395,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_299d35e2cf8e4826a92b241d45494191~mv2.jpg",
+      "actualWidth": 1568,
+      "actualHeight": 1046,
+      "renderedWidth": 1568,
+      "renderedHeight": 1046,
+      "sha256": "419045267386fe0346fd067497f1c2ac3e9adea74c4151aec173dfa88d20a55e",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "bands-the-cover-council-the-cover-council-pockets-2.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_344a303fced64553ab381ff96cd18572~mv2.png",
+      "file": "images/icon-band-youtube.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_344a303fced64553ab381ff96cd18572~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_344a303fced64553ab381ff96cd18572~mv2.png",
+      "pages": [
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council"
+      ],
+      "alt": "YouTube Button.png",
+      "width": 2000,
+      "height": 2000,
+      "bytes": 102803,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_344a303fced64553ab381ff96cd18572~mv2.png",
+      "actualWidth": 2000,
+      "actualHeight": 2000,
+      "renderedWidth": 2000,
+      "renderedHeight": 2000,
+      "sha256": "b41106e368af505a289f88d7b25d82abd2c3ab9556e91aea707804dc38b3a95b",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "icon-band-youtube.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_3a9a71e334934cf6824fa7fd36aded7c~mv2.jpg",
+      "file": "images/bands-the-cover-council-cover-band.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_3a9a71e334934cf6824fa7fd36aded7c~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_3a9a71e334934cf6824fa7fd36aded7c~mv2.jpg",
+      "pages": [
+        "services-4-1"
+      ],
+      "alt": "TCC Pic 3.jpg",
+      "width": 669,
+      "height": 669,
+      "bytes": 69587,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_3a9a71e334934cf6824fa7fd36aded7c~mv2.jpg",
+      "actualWidth": 669,
+      "actualHeight": 669,
+      "renderedWidth": 669,
+      "renderedHeight": 669,
+      "sha256": "4c35baeb88e503f6a7b316e59bec8ff2327fbf12b9a7b488993bb0f9352d9804",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/services-4-1"
+      ],
+      "originalFile": "services-4-1-the-cover-council-pic-3.jpg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/bands-the-cover-council-cover-band.png"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_3f789e6c79b140d5ac39a1292b76f984~mv2.jpeg",
+      "file": "images/services-4-1-80s-rev-insta-post.jpeg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_3f789e6c79b140d5ac39a1292b76f984~mv2.jpeg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_3f789e6c79b140d5ac39a1292b76f984~mv2.jpeg",
+      "pages": [
+        "services-4-1"
+      ],
+      "alt": "80's Rev  Insta Post.jpeg",
+      "width": 1080,
+      "height": 1350,
+      "bytes": 246372,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_3f789e6c79b140d5ac39a1292b76f984~mv2.jpeg",
+      "actualWidth": 1080,
+      "actualHeight": 1350,
+      "renderedWidth": 1080,
+      "renderedHeight": 1350,
+      "sha256": "8caac2eba5399b57a0536669bf26a54c652bd4fe37376d85184ed8297c8fe092",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/services-4-1"
+      ],
+      "originalFile": "services-4-1-80s-rev-insta-post.jpeg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_40f917a7a14641218e00ba425046305f~mv2.jpeg",
+      "file": "images/general-6-40f917a7.jpeg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_40f917a7a14641218e00ba425046305f~mv2.jpeg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_40f917a7a14641218e00ba425046305f~mv2.jpeg",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "",
+      "width": 2048,
+      "height": 1536,
+      "bytes": 711058,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_40f917a7a14641218e00ba425046305f~mv2.jpeg",
+      "actualWidth": 2048,
+      "actualHeight": 1536,
+      "renderedWidth": 2048,
+      "renderedHeight": 1536,
+      "sha256": "100765c9723fefe9511de0df7fb1ce5b2de0215eeac9750711ecf8d76e0fd3d3",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ],
+      "originalFile": "general-6-40f917a7.jpeg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_452391e1411e4577ad446b750e4fc8c7~mv2.png",
+      "file": "images/bands-mao-and-bec-live.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_452391e1411e4577ad446b750e4fc8c7~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_452391e1411e4577ad446b750e4fc8c7~mv2.png",
+      "pages": [
+        "bands-mao-bec-acoustic-duo"
+      ],
+      "alt": "M&B BW.png",
+      "width": 1748,
+      "height": 1240,
+      "bytes": 2982763,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_452391e1411e4577ad446b750e4fc8c7~mv2.png",
+      "actualWidth": 1748,
+      "actualHeight": 1240,
+      "renderedWidth": 1748,
+      "renderedHeight": 1240,
+      "sha256": "95d5782b4aacdfd3a182032e6da7c6b5c117282c43e3c1685b3f857e62190070",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo"
+      ],
+      "originalFile": "bands-mao-bec-acoustic-duo-mao-and-bec-black-and-white.png",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/bands-mao-and-bec-live.png"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_46201b5102454b438dc2cf1167677f5a~mv2.jpg",
+      "file": "images/team-maurice.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_46201b5102454b438dc2cf1167677f5a~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_46201b5102454b438dc2cf1167677f5a~mv2.jpg",
+      "pages": [
+        "about-3"
+      ],
+      "alt": "Mao 2.jpg",
+      "width": 1620,
+      "height": 1080,
+      "bytes": 55647,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_46201b5102454b438dc2cf1167677f5a~mv2.jpg",
+      "actualWidth": 1620,
+      "actualHeight": 1080,
+      "renderedWidth": 1620,
+      "renderedHeight": 1080,
+      "sha256": "478d77fa44e7cebd7d8bae6f1c8fc3f88b7e4fd092ac9af51a046ba466a31fda",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3"
+      ],
+      "originalFile": "about-3-mao-2.jpg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/team-maurice.jpg"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_4d9a9ae40bab4e90b5db895061c479b6~mv2.jpg",
+      "file": "images/services-4-1-mao-and-bec-hero-pick-edited.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_4d9a9ae40bab4e90b5db895061c479b6~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_4d9a9ae40bab4e90b5db895061c479b6~mv2.jpg",
+      "pages": [
+        "services-4-1"
+      ],
+      "alt": "M&B Hero Pick_edited.jpg",
+      "width": 1240,
+      "height": 1240,
+      "bytes": 759604,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_4d9a9ae40bab4e90b5db895061c479b6~mv2.jpg",
+      "actualWidth": 1240,
+      "actualHeight": 1240,
+      "renderedWidth": 1240,
+      "renderedHeight": 1240,
+      "sha256": "b279e640de5ae12c4d30771e442dce2a164067bb4d39f872813d1d18387e27ba",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/services-4-1"
+      ],
+      "originalFile": "services-4-1-mao-and-bec-hero-pick-edited.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_4f6a976451e44f8d84ecc225b16c0176f000.jpg",
+      "file": "images/bands-the-cover-council-showreel-poster.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_4f6a976451e44f8d84ecc225b16c0176f000.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_4f6a976451e44f8d84ecc225b16c0176f000.jpg",
+      "pages": [
+        "bands-the-cover-council"
+      ],
+      "alt": "",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 279791,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_4f6a976451e44f8d84ecc225b16c0176f000.jpg",
+      "actualWidth": 1920,
+      "actualHeight": 1080,
+      "renderedWidth": 1920,
+      "renderedHeight": 1080,
+      "sha256": "18cf47fa45bd615e5b1151871a8d5b40edc75d0662fef14eb54ae4593a4a916b",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "bands-the-cover-council-showreel-poster.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_52c5f583ee57440a9e70d5d45351508c~mv2.png",
+      "file": "images/bands-80s-revolution-tribute-band.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_52c5f583ee57440a9e70d5d45351508c~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_52c5f583ee57440a9e70d5d45351508c~mv2.png",
+      "pages": [
+        "bands-80s-revolution"
+      ],
+      "alt": "Tribute Band",
+      "width": 1530,
+      "height": 1085,
+      "bytes": 1794645,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_52c5f583ee57440a9e70d5d45351508c~mv2.png",
+      "actualWidth": 1530,
+      "actualHeight": 1085,
+      "renderedWidth": 1530,
+      "renderedHeight": 1085,
+      "sha256": "1dade7bb5691b3e17447700cb37eab94052bb814bb142f6001be1dad0ed48513",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/80s-revolution"
+      ],
+      "originalFile": "bands-80s-revolution-tribute-band.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_60f27756dd0e47538d1a56e29f7ef9ff~mv2.jpg",
+      "file": "images/team-bec.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_60f27756dd0e47538d1a56e29f7ef9ff~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_60f27756dd0e47538d1a56e29f7ef9ff~mv2.jpg",
+      "pages": [
+        "about-3"
+      ],
+      "alt": "bec 2.jpg",
+      "width": 1620,
+      "height": 1080,
+      "bytes": 88185,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_60f27756dd0e47538d1a56e29f7ef9ff~mv2.jpg",
+      "actualWidth": 1620,
+      "actualHeight": 1080,
+      "renderedWidth": 1620,
+      "renderedHeight": 1080,
+      "sha256": "4ab6d892af53efb45e9b0b4c0234c5437514f786145836fbe8e9455e9273f9b6",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3"
+      ],
+      "originalFile": "about-3-bec-2.jpg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/team-bec.jpg"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_6e775d1ffa3145178753b0ec39b374e4~mv2.png",
+      "file": "images/icon-band-instagram.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_6e775d1ffa3145178753b0ec39b374e4~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_6e775d1ffa3145178753b0ec39b374e4~mv2.png",
+      "pages": [
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council"
+      ],
+      "alt": "Instagram Button.png",
+      "width": 2000,
+      "height": 2000,
+      "bytes": 592027,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_6e775d1ffa3145178753b0ec39b374e4~mv2.png",
+      "actualWidth": 2000,
+      "actualHeight": 2000,
+      "renderedWidth": 2000,
+      "renderedHeight": 2000,
+      "sha256": "e2fc071f560208969269434ab928145759ac11f26c984d1007b7eae229c666ba",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "icon-band-instagram.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_8234fdd4b5cf43eeb4bbc8dae3140397~mv2.jpg",
+      "file": "images/bands-cover-council-group.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_8234fdd4b5cf43eeb4bbc8dae3140397~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_8234fdd4b5cf43eeb4bbc8dae3140397~mv2.jpg",
+      "pages": [
+        "bands-the-cover-council"
+      ],
+      "alt": "TCC Pic.jpg",
+      "width": 960,
+      "height": 779,
+      "bytes": 108586,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_8234fdd4b5cf43eeb4bbc8dae3140397~mv2.jpg",
+      "actualWidth": 960,
+      "actualHeight": 779,
+      "renderedWidth": 960,
+      "renderedHeight": 779,
+      "sha256": "de651a8a6e9e9987da5655fd30743d24278e745f0664130036ad160920a4d6cd",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "bands-the-cover-council-the-cover-council-pic.jpg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/bands-cover-council-group.jpg"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_9cf67a86b4db4f26823fa93ab2cd6e4e~mv2.png",
+      "file": "images/tbb-logo.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_9cf67a86b4db4f26823fa93ab2cd6e4e~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_9cf67a86b4db4f26823fa93ab2cd6e4e~mv2.png",
+      "pages": [
+        "about-3",
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council",
+        "contact-3",
+        "general-6",
+        "home-root",
+        "home",
+        "services-4-1",
+        "services-4"
+      ],
+      "alt": "TBB Logo full Transparent_edited.png",
+      "width": 2048,
+      "height": 1284,
+      "bytes": 489360,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_9cf67a86b4db4f26823fa93ab2cd6e4e~mv2.png",
+      "actualWidth": 2048,
+      "actualHeight": 1284,
+      "renderedWidth": 2048,
+      "renderedHeight": 1284,
+      "sha256": "a5a579599669cc0c2f1d86f7d51b992c51534b4fbd04bc57f5d61a6548aacc71",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3",
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council",
+        "https://www.thebandbooth.com.au/contact-3",
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/",
+        "https://www.thebandbooth.com.au/home",
+        "https://www.thebandbooth.com.au/services-4-1",
+        "https://www.thebandbooth.com.au/services-4"
+      ],
+      "originalFile": "tbb-logo.png",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/tbb-logo.png"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_a73e524f64f14d0dbe9f19ade1669c9a~mv2.png",
+      "file": "images/home-wave.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_a73e524f64f14d0dbe9f19ade1669c9a~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_a73e524f64f14d0dbe9f19ade1669c9a~mv2.png",
+      "pages": [
+        "home"
+      ],
+      "alt": "Wave transparent.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 200509,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_a73e524f64f14d0dbe9f19ade1669c9a~mv2.png",
+      "actualWidth": 2048,
+      "actualHeight": 2048,
+      "renderedWidth": 2048,
+      "renderedHeight": 2048,
+      "sha256": "6428c65bef434d9734a886efe38518584836015e068341901a59642177254d6a",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/home"
+      ],
+      "originalFile": "home-wave.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_b636d3c93591406a9790de35d0a6c627f000.jpg",
+      "file": "images/bands-mao-bec-acoustic-duo-showreel-poster.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_b636d3c93591406a9790de35d0a6c627f000.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_b636d3c93591406a9790de35d0a6c627f000.jpg",
+      "pages": [
+        "bands-mao-bec-acoustic-duo"
+      ],
+      "alt": "",
+      "width": 1276,
+      "height": 720,
+      "bytes": 11022,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_b636d3c93591406a9790de35d0a6c627f000.jpg",
+      "actualWidth": 1276,
+      "actualHeight": 720,
+      "renderedWidth": 1276,
+      "renderedHeight": 720,
+      "sha256": "2e428447a21f8fd036d879e4f344dc778f28b0661b94176fa5efea85ecc89d38",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo"
+      ],
+      "originalFile": "bands-mao-bec-acoustic-duo-showreel-poster.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_bd4b478ec088402d8bda39db1a40ca52~mv2.png",
+      "file": "images/about-3-bd4b478e.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_bd4b478ec088402d8bda39db1a40ca52~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_bd4b478ec088402d8bda39db1a40ca52~mv2.png",
+      "pages": [
+        "about-3"
+      ],
+      "alt": "",
+      "width": 1244,
+      "height": 830,
+      "bytes": 1140563,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_bd4b478ec088402d8bda39db1a40ca52~mv2.png",
+      "actualWidth": 1244,
+      "actualHeight": 830,
+      "renderedWidth": 1244,
+      "renderedHeight": 830,
+      "sha256": "a625fb9ca2db8cefc3e6d9226b9b1cead17764431672385e6bf312b67336f169",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3"
+      ],
+      "originalFile": "about-3-bd4b478e.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_c086cafd16494e20990f64c3c0a3654d~mv2.jpeg",
+      "file": "images/general-6-c086cafd.jpeg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_c086cafd16494e20990f64c3c0a3654d~mv2.jpeg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_c086cafd16494e20990f64c3c0a3654d~mv2.jpeg",
+      "pages": [
+        "general-6",
+        "home"
+      ],
+      "alt": "",
+      "width": 4032,
+      "height": 3024,
+      "bytes": 2987211,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_c086cafd16494e20990f64c3c0a3654d~mv2.jpeg",
+      "actualWidth": 4032,
+      "actualHeight": 3024,
+      "renderedWidth": 4032,
+      "renderedHeight": 3024,
+      "sha256": "e743eeb604854eb8d8342febb4d21b2b4ebdb973f805923bb362446ae5991857",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/home"
+      ],
+      "originalFile": "general-6-c086cafd.jpeg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_cd1f32cbf1744055a52ed139a9cf6f7c~mv2.jpeg",
+      "file": "images/general-6-cd1f32cb.jpeg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_cd1f32cbf1744055a52ed139a9cf6f7c~mv2.jpeg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_cd1f32cbf1744055a52ed139a9cf6f7c~mv2.jpeg",
+      "pages": [
+        "general-6",
+        "home-root"
+      ],
+      "alt": "IMG_3469.jpeg",
+      "width": 4032,
+      "height": 3024,
+      "bytes": 1655229,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_cd1f32cbf1744055a52ed139a9cf6f7c~mv2.jpeg",
+      "actualWidth": 4032,
+      "actualHeight": 3024,
+      "renderedWidth": 4032,
+      "renderedHeight": 3024,
+      "sha256": "b6a76505b9d00cd628f3699437c436b6db0e1008f92ed3b40f23205ec73368d7",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/"
+      ],
+      "originalFile": "general-6-cd1f32cb.jpeg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_cf7e2432e937456693b1afc14b80d99a~mv2.jpg",
+      "file": "images/bands-cover-council-bec.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_cf7e2432e937456693b1afc14b80d99a~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_cf7e2432e937456693b1afc14b80d99a~mv2.jpg",
+      "pages": [
+        "bands-the-cover-council"
+      ],
+      "alt": "Bec 3.jpg",
+      "width": 1620,
+      "height": 1080,
+      "bytes": 66761,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_cf7e2432e937456693b1afc14b80d99a~mv2.jpg",
+      "actualWidth": 1620,
+      "actualHeight": 1080,
+      "renderedWidth": 1620,
+      "renderedHeight": 1080,
+      "sha256": "0826325dac1970313feff77a0c745f8b8392b9c222380e3b7c9cc68e36974538",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "bands-the-cover-council-bec-3.jpg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/bands-cover-council-bec.jpg"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_d7e4ce2d3f944b2582d075933f780e71~mv2.png",
+      "file": "images/icon-band-facebook.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_d7e4ce2d3f944b2582d075933f780e71~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_d7e4ce2d3f944b2582d075933f780e71~mv2.png",
+      "pages": [
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council"
+      ],
+      "alt": "Facebook button.png",
+      "width": 2000,
+      "height": 2000,
+      "bytes": 75959,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_d7e4ce2d3f944b2582d075933f780e71~mv2.png",
+      "actualWidth": 2000,
+      "actualHeight": 2000,
+      "renderedWidth": 2000,
+      "renderedHeight": 2000,
+      "sha256": "cfca8806a416b70cf915b12ec2956573fecfa2564c6e5e0ccc692908f2d40bac",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ],
+      "originalFile": "icon-band-facebook.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_dd7594397a9643aa8662b19863a9e63a~mv2.jpg",
+      "file": "images/bands-mao-and-bec-portrait.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_dd7594397a9643aa8662b19863a9e63a~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_dd7594397a9643aa8662b19863a9e63a~mv2.jpg",
+      "pages": [
+        "bands-mao-bec-acoustic-duo"
+      ],
+      "alt": "Mao & Bec.jpg",
+      "width": 4965,
+      "height": 3785,
+      "bytes": 7506433,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_dd7594397a9643aa8662b19863a9e63a~mv2.jpg",
+      "actualWidth": 4965,
+      "actualHeight": 3785,
+      "renderedWidth": 4965,
+      "renderedHeight": 3785,
+      "sha256": "8f4716e3cbfad15a95d8d9778fa5f603345c7b0d68c827f3b1939073fb1c363e",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo"
+      ],
+      "originalFile": "bands-mao-bec-acoustic-duo-mao-and-bec.jpg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/bands-mao-and-bec-portrait.jpg"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_e6a28d2fcc4d46d6960183ffd6066b57~mv2.jpeg",
+      "file": "images/general-6-green-room.jpeg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_e6a28d2fcc4d46d6960183ffd6066b57~mv2.jpeg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_e6a28d2fcc4d46d6960183ffd6066b57~mv2.jpeg",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "Green Room.jpeg",
+      "width": 2048,
+      "height": 1536,
+      "bytes": 128736,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_e6a28d2fcc4d46d6960183ffd6066b57~mv2.jpeg",
+      "actualWidth": 2048,
+      "actualHeight": 1536,
+      "renderedWidth": 2048,
+      "renderedHeight": 1536,
+      "sha256": "c3e73fdd4bf91fe24d32d086e0b07ecf82d77d05de28a27a6a237899e72e7db4",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ],
+      "originalFile": "general-6-green-room.jpeg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_eeda5791df5c481295a04a0c6792aa20~mv2.png",
+      "file": "images/bands-mao-bec-acoustic-duo-acoustic-pop-easy-listening.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_eeda5791df5c481295a04a0c6792aa20~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_eeda5791df5c481295a04a0c6792aa20~mv2.png",
+      "pages": [
+        "bands-mao-bec-acoustic-duo"
+      ],
+      "alt": "Acoustic Pop, Easy Listening",
+      "width": 1748,
+      "height": 1240,
+      "bytes": 1113003,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_eeda5791df5c481295a04a0c6792aa20~mv2.png",
+      "actualWidth": 1748,
+      "actualHeight": 1240,
+      "renderedWidth": 1748,
+      "renderedHeight": 1240,
+      "sha256": "951201b5c1fda927cf563d7ee7671fe0a39775c1b38c5848732961c181c99daa",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo"
+      ],
+      "originalFile": "bands-mao-bec-acoustic-duo-acoustic-pop-easy-listening.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_f57385f585fd4f3b9e1ebac0bd94519f~mv2.jpeg",
+      "file": "images/aqua-room.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_f57385f585fd4f3b9e1ebac0bd94519f~mv2.jpeg",
+      "originalUrl": "https://static.wixstatic.com/media/590563_f57385f585fd4f3b9e1ebac0bd94519f~mv2.jpeg",
+      "pages": [
+        "general-6",
+        "home"
+      ],
+      "alt": "",
+      "width": 2048,
+      "height": 1536,
+      "bytes": 273763,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/590563_f57385f585fd4f3b9e1ebac0bd94519f~mv2.jpeg",
+      "actualWidth": 2048,
+      "actualHeight": 1536,
+      "renderedWidth": 2048,
+      "renderedHeight": 1536,
+      "sha256": "3ca021be42c5175e97287129cc5d68c001ba0aaf34927f8625a7c0ee11d1396f",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/home"
+      ],
+      "originalFile": "general-6-f57385f5.jpeg",
+      "status": "skipped-duplicate",
+      "duplicateOf": "images/aqua-room.jpg"
+    },
+    {
+      "kind": "image",
+      "mediaId": "590563_f9d3212441d549488cc6f898e3f431c8~mv2.png",
+      "file": "images/tbb-logo-mark.png",
+      "sourceUrl": "https://static.wixstatic.com/media/590563_f9d3212441d549488cc6f898e3f431c8~mv2.png",
+      "originalUrl": "https://static.wixstatic.com/media/590563_f9d3212441d549488cc6f898e3f431c8~mv2.png",
+      "pages": [
+        "home"
+      ],
+      "alt": "TBB Logo full Transparent.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 291127,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/590563_f9d3212441d549488cc6f898e3f431c8~mv2.png",
+      "actualWidth": 2048,
+      "actualHeight": 2048,
+      "renderedWidth": 2048,
+      "renderedHeight": 2048,
+      "sha256": "0bee9c0858562b20716e8bd38457f90145a310af4719199ffae8e4aa255e2dbb",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/home"
+      ],
+      "originalFile": "tbb-logo-mark.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "9f9c321c774844b793180620472aa4f1.png",
+      "file": "images/icon-instagram.png",
+      "sourceUrl": "https://static.wixstatic.com/media/9f9c321c774844b793180620472aa4f1.png",
+      "originalUrl": "https://static.wixstatic.com/media/9f9c321c774844b793180620472aa4f1.png",
+      "pages": [
+        "about-3",
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council",
+        "contact-3",
+        "general-6",
+        "home-root",
+        "home",
+        "services-4-1",
+        "services-4"
+      ],
+      "alt": "Instagram",
+      "width": 188,
+      "height": 200,
+      "bytes": 14702,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/9f9c321c774844b793180620472aa4f1.png",
+      "actualWidth": 188,
+      "actualHeight": 200,
+      "renderedWidth": 188,
+      "renderedHeight": 200,
+      "sha256": "530a71e68ef40397be1db61f3a674001d5d66493b6d35e54de96db59bd5346a4",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3",
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council",
+        "https://www.thebandbooth.com.au/contact-3",
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/",
+        "https://www.thebandbooth.com.au/home",
+        "https://www.thebandbooth.com.au/services-4-1",
+        "https://www.thebandbooth.com.au/services-4"
+      ],
+      "originalFile": "icon-instagram.png",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "a3c153_29ef14be24914348a8b5ad2b25f7ce2b~mv2.jpg",
+      "file": "images/services-4-1-mao-and-bec-hero-pick-edited-29ef14be.jpg",
+      "sourceUrl": "https://static.wixstatic.com/media/a3c153_29ef14be24914348a8b5ad2b25f7ce2b~mv2.jpg",
+      "originalUrl": "https://static.wixstatic.com/media/a3c153_29ef14be24914348a8b5ad2b25f7ce2b~mv2.jpg",
+      "pages": [
+        "services-4-1"
+      ],
+      "alt": "M&B Hero Pick_edited.jpg",
+      "width": 3000,
+      "height": 2000,
+      "bytes": 687762,
+      "contentType": "image/jpeg",
+      "finalUrl": "https://static.wixstatic.com/media/a3c153_29ef14be24914348a8b5ad2b25f7ce2b~mv2.jpg",
+      "actualWidth": 3000,
+      "actualHeight": 2000,
+      "renderedWidth": 3000,
+      "renderedHeight": 2000,
+      "sha256": "f8eb1f7dd3eae0debcea339e1a93d4d15455931aea498b82cd6dca6ba94cc6b8",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/services-4-1"
+      ],
+      "originalFile": "services-4-1-mao-and-bec-hero-pick-edited-29ef14be.jpg",
+      "status": "copied"
+    },
+    {
+      "kind": "image",
+      "mediaId": "e316f544f9094143b9eac01f1f19e697.png",
+      "file": "images/icon-facebook.png",
+      "sourceUrl": "https://static.wixstatic.com/media/e316f544f9094143b9eac01f1f19e697.png",
+      "originalUrl": "https://static.wixstatic.com/media/e316f544f9094143b9eac01f1f19e697.png",
+      "pages": [
+        "about-3",
+        "bands-80s-revolution",
+        "bands-mao-bec-acoustic-duo",
+        "bands-the-cover-council",
+        "contact-3",
+        "general-6",
+        "home-root",
+        "home",
+        "services-4-1",
+        "services-4"
+      ],
+      "alt": "facebook",
+      "width": 200,
+      "height": 200,
+      "bytes": 1420,
+      "contentType": "image/png",
+      "finalUrl": "https://static.wixstatic.com/media/e316f544f9094143b9eac01f1f19e697.png",
+      "actualWidth": 200,
+      "actualHeight": 200,
+      "renderedWidth": 200,
+      "renderedHeight": 200,
+      "sha256": "d898b522de484037f148c689fd5b1b1116c63f443ee730e6bdaf7f550d768bd7",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/about-3",
+        "https://www.thebandbooth.com.au/bands/80s-revolution",
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo",
+        "https://www.thebandbooth.com.au/bands/the-cover-council",
+        "https://www.thebandbooth.com.au/contact-3",
+        "https://www.thebandbooth.com.au/general-6",
+        "https://www.thebandbooth.com.au/",
+        "https://www.thebandbooth.com.au/home",
+        "https://www.thebandbooth.com.au/services-4-1",
+        "https://www.thebandbooth.com.au/services-4"
+      ],
+      "originalFile": "icon-facebook.png",
+      "status": "copied"
+    }
+  ],
+  "videos": [
+    {
+      "kind": "video",
+      "mediaId": "11062b_1134a743c90247bd95970e575baa005c",
+      "file": "scraped/videos/bands-80s-revolution-showreel.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/11062b_1134a743c90247bd95970e575baa005c/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/11062b_1134a743c90247bd95970e575baa005c/1080p/mp4/file.mp4",
+      "pages": [
+        "bands-80s-revolution"
+      ],
+      "alt": "",
+      "width": 725,
+      "height": 407,
+      "bytes": 17085032,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/11062b_1134a743c90247bd95970e575baa005c/1080p/mp4/file.mp4",
+      "sha256": "9cd29b65b54c3a213b8c2789ecd83843e1cd8a1d19b2554d695eacb605378ef6",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/80s-revolution"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_18e4955a71f8478d8b1a7b72a5b5df6d",
+      "file": "scraped/videos/room-tour-2.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_18e4955a71f8478d8b1a7b72a5b5df6d/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_18e4955a71f8478d8b1a7b72a5b5df6d/1080p/mp4/file.mp4",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 14046656,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_18e4955a71f8478d8b1a7b72a5b5df6d/1080p/mp4/file.mp4",
+      "sha256": "b2ee4d102d04d97c7c8daaedf3d9eeebf7f7d491dc0ee02b0542a369f5a415ef",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_33fd72ffe8d74b97ad89869590b975d5",
+      "file": "scraped/videos/room-tour-5.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_33fd72ffe8d74b97ad89869590b975d5/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_33fd72ffe8d74b97ad89869590b975d5/1080p/mp4/file.mp4",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 8638138,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_33fd72ffe8d74b97ad89869590b975d5/1080p/mp4/file.mp4",
+      "sha256": "112bd3820ea12f3006e2a0958cea5f32f20de34ed0a785070955024a0f87eede",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_4f6a976451e44f8d84ecc225b16c0176",
+      "file": "scraped/videos/bands-the-cover-council-showreel.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_4f6a976451e44f8d84ecc225b16c0176/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_4f6a976451e44f8d84ecc225b16c0176/1080p/mp4/file.mp4",
+      "pages": [
+        "bands-the-cover-council"
+      ],
+      "alt": "",
+      "width": 725,
+      "height": 407,
+      "bytes": 116090411,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_4f6a976451e44f8d84ecc225b16c0176/1080p/mp4/file.mp4",
+      "sha256": "8fab62bc08aaff1d7b5f8eb704a77ec09e257e84ecf4e260b96783ba59ee625a",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/the-cover-council"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_4f97d9c265444a969f08acfea81a62eb",
+      "file": "scraped/videos/room-tour-1.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_4f97d9c265444a969f08acfea81a62eb/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_4f97d9c265444a969f08acfea81a62eb/1080p/mp4/file.mp4",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 13766970,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_4f97d9c265444a969f08acfea81a62eb/1080p/mp4/file.mp4",
+      "sha256": "d9b2e5ad29f4a0e6bdd22fbfbd3731c21923002926a737f37c06a287351d1649",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_5cbe9df7ca0d4d2ab40131bdae3190bc",
+      "file": "scraped/videos/room-tour-4.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_5cbe9df7ca0d4d2ab40131bdae3190bc/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_5cbe9df7ca0d4d2ab40131bdae3190bc/1080p/mp4/file.mp4",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 15447200,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_5cbe9df7ca0d4d2ab40131bdae3190bc/1080p/mp4/file.mp4",
+      "sha256": "f1ae861737c2386a0c0d6843665836dab3453d7cc4c57952b3f43726cf437f0f",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_b636d3c93591406a9790de35d0a6c627",
+      "file": "scraped/videos/bands-mao-bec-acoustic-duo-showreel.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_b636d3c93591406a9790de35d0a6c627/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_b636d3c93591406a9790de35d0a6c627/720p/mp4/file.mp4",
+      "pages": [
+        "bands-mao-bec-acoustic-duo"
+      ],
+      "alt": "",
+      "width": 725,
+      "height": 407,
+      "bytes": 46943326,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_b636d3c93591406a9790de35d0a6c627/1080p/mp4/file.mp4",
+      "sha256": "fb81f7339ca4a8eebdda124086ed4b05d8ef56127ef7551e33c17829dc4f5502",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/bands/mao-bec-acoustic-duo"
+      ]
+    },
+    {
+      "kind": "video",
+      "mediaId": "590563_fff8d70e04d24161afc4c0cc92dc2f18",
+      "file": "scraped/videos/room-tour-3.mp4",
+      "sourceUrl": "https://video.wixstatic.com/video/590563_fff8d70e04d24161afc4c0cc92dc2f18/1080p/mp4/file.mp4",
+      "originalUrl": "https://video.wixstatic.com/video/590563_fff8d70e04d24161afc4c0cc92dc2f18/1080p/mp4/file.mp4",
+      "pages": [
+        "general-6"
+      ],
+      "alt": "",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 14424336,
+      "contentType": "video/mp4",
+      "finalUrl": "https://video.wixstatic.com/video/590563_fff8d70e04d24161afc4c0cc92dc2f18/1080p/mp4/file.mp4",
+      "sha256": "5637912131a23b5e69e1be7bceacf1c42df262dde08e38d8518c87ba3d342ad0",
+      "pageUrls": [
+        "https://www.thebandbooth.com.au/general-6"
+      ]
+    }
+  ],
+  "failures": [],
+  "counts": {
+    "imagesFound": 35,
+    "imagesCopied": 26,
+    "imagesSkippedDuplicates": 9,
+    "videos": 8,
+    "totalMedia": 43
+  },
+  "pathBase": "client/public"
+}
