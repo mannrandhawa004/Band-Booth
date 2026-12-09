@@ -1,6 +1,7 @@
 import { asset } from "./utils/asset";
 
-export const BOOKING_URL = "https://thebandbooth.skedda.com/booking";
+// Legacy external booking URL kept for reference; native booking flow lives at /book.
+export const BOOKING_URL = "/book";
 export const HERO_IMAGE = asset("/images/rehearsal-hero.jpg");
 export const CONTACT_EMAIL = "thebandboothcreative@gmail.com";
 
@@ -256,7 +257,7 @@ export const GALLERY = [
 ];
 
 export const SESSION_OPTIONS = [
-  { id: "day", name: "Day session", time: "10:30am - 4:30pm" },
+  { id: "day", name: "Day session", time: "10:00am - 4:30pm" },
   { id: "night", name: "Night session", time: "5:00pm - 11:30pm" },
 ] as const;
 
@@ -298,11 +299,11 @@ export const FAQS = [
   },
   {
     q: "How do I book a rehearsal?",
-    a: "Choose your room, date and session using our session planner, then continue to our Skedda booking board. Check live availability, add any equipment you need, and pay to confirm. A plan on this website is not a reservation.",
+    a: "Choose your room, date and session on the booking page, add any extras you need, then pay to confirm. Availability, pricing and confirmation are handled right here on the site.",
   },
   {
     q: "How long is a session?",
-    a: "Published day sessions run from 10:30am to 4:30pm, and night sessions from 5:00pm to 11:30pm. Weekday day sessions are $70 for any room. Night and weekend prices vary by room. Check the booking board for the times available on your chosen date.",
+    a: "Sessions run from 10:00am to 4:30pm (day) and 5:00pm to 11:30pm (night). Weekday day sessions are $70 for any room. Night and weekend prices vary by room. Check the booking board for live availability on your chosen date.",
   },
   {
     q: "Is the space suitable for beginners?",
@@ -310,7 +311,7 @@ export const FAQS = [
   },
   {
     q: "Can I change or cancel a booking?",
-    a: "Please check the terms shown on Skedda when you book for the current change and cancellation policy. If you need help with an existing booking, call the team on 0489 289 109 with your booking details.",
+    a: "You can change or cancel your booking up to 48 hours before the session from your account. Changes made 48 hours or more before the booking can be rebooked or refunded in full, less a $2 administration fee. Inside 48 hours, please call the team on 0489 289 109 with your booking details.",
   },
 ];
 

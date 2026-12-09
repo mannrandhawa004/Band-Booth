@@ -349,7 +349,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
             <div className="gear-content">
               <div className="session-times">
                 <p>
-                  <span>DAY SESSION</span>10:30am - 4:30pm
+                  <span>DAY SESSION</span>10:00am - 4:30pm
                 </p>
                 <p>
                   <span>NIGHT SESSION</span>5:00pm - 11:30pm
@@ -372,7 +372,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
             </div>
           </details>
           <p className="pricing-note">
-            Prices in AUD. Confirm current rates and availability on Skedda.
+            Prices in AUD. Check live rates and availability on the booking page. Backline hire is paid separately at the venue.
           </p>
         </Reveal>
       </div>

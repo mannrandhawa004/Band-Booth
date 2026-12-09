@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, User, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { useAuthSession } from "../utils/auth";
+import { ProfilePopup } from "../pages/BookingWorkspace";
 import { Brand } from "./shared";
 
 const links = [
@@ -16,11 +18,19 @@ const links = [
 ];
 
 export default function Nav({ onBook }: { onBook: () => void }) {
+  const [profileOpen, setProfileOpen] = useState(false);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const profileTrigger = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
+  const session = useAuthSession();
+  const accountLabel = session ? "Account" : "Sign in";
+  const accountAriaLabel = session
+    ? `Your account${session.user.name ? `, signed in as ${session.user.name}` : ""}`
+    : "Sign in or create an account";
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => { setOpen(false); setProfileOpen(false); }, [pathname]);
+  useEffect(() => { if (!session) setProfileOpen(false); }, [session]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -48,6 +58,7 @@ export default function Nav({ onBook }: { onBook: () => void }) {
 
   return (
     <header className="site-header header-solid">
+      {session && profileOpen && <ProfilePopup close={() => { setProfileOpen(false); requestAnimationFrame(() => profileTrigger.current?.focus()); }} />}
       <div className="page-width nav-inner">
         <Link
           className="brand-link"
@@ -70,6 +81,21 @@ export default function Nav({ onBook }: { onBook: () => void }) {
           ))}
         </nav>
         <div className="nav-actions">
+          {session && <button ref={profileTrigger} className="account-link profile-trigger" aria-label="View profile" aria-haspopup="dialog" onClick={() => setProfileOpen(true)}><User size={18} aria-hidden="true" /><span>Profile</span></button>}
+          {!session && <Link
+            to="/account"
+            className={
+              pathname === "/account"
+                ? "account-link is-current"
+                : "account-link"
+            }
+            aria-label={accountAriaLabel}
+            aria-current={pathname === "/account" ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <User size={16} aria-hidden="true" />
+            <span>{accountLabel}</span>
+          </Link>}
           <button className="button button-coral nav-book" onClick={book}>
             Book a room <ArrowUpRight size={18} />
           </button>
@@ -112,9 +138,20 @@ export default function Nav({ onBook }: { onBook: () => void }) {
                   <ArrowUpRight size={21} />
                 </Link>
               ))}
-              <a href="#contact" onClick={() => setOpen(false)}>
+              <Link
+                to="/account"
+                onClick={() => setOpen(false)}
+                aria-current={pathname === "/account" ? "page" : undefined}
+              >
                 <span className="mobile-link-index">
                   {String(links.length + 1).padStart(2, "0")}
+                </span>
+                {session ? "Your account" : "Sign in"}
+                <ArrowUpRight size={21} />
+              </Link>
+              <a href="#contact" onClick={() => setOpen(false)}>
+                <span className="mobile-link-index">
+                  {String(links.length + 2).padStart(2, "0")}
                 </span>
                 Find us
                 <ArrowUpRight size={21} />

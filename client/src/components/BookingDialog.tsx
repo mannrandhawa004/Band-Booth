@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  BOOKING_URL,
   EXTRAS,
   getMelbourneDate,
   getSessionRate,
@@ -211,9 +210,7 @@ export default function BookingDialog({
       `Estimated total: AUD $${total}`,
       "",
       "This is a plan, not a confirmed booking.",
-      "Select these details again on Skedda to check availability and complete payment.",
-      BOOKING_URL,
-      "",
+      "Continue to the booking page to check availability and complete payment.",
       "36 Hutton Street, Dandenong VIC 3175",
       "0489 289 109",
     ].join("\n");
@@ -259,7 +256,7 @@ export default function BookingDialog({
         <p id="booking-description" className="booking-description">
           {review
             ? "Your plan is ready. Live availability and payment are one step away."
-            : "Pick a room, find your time, and make it yours. We'll take you to Skedda to finish booking."}
+            : "Pick a room, find your time, and make it yours. We'll open the live booking board so you can confirm availability and pay."}
         </p>
 
         {review ? (
@@ -301,15 +298,14 @@ export default function BookingDialog({
               <strong>${total}</strong>
             </div>
             <p className="booking-disclaimer">
-              Nothing is reserved yet. Select this room, date and equipment
-              again on Skedda to check availability and confirm your booking.
-              Your plan is saved on this device.
+              Nothing is reserved yet. Continue to the booking board to check
+              live availability, add any extras and pay to confirm. Your plan is
+              carried across and saved on this device.
             </p>
             <a
               className="button button-coral booking-submit"
-              href={BOOKING_URL}
-              target="_blank"
-              rel="noreferrer"
+              href={`/book?room=${room.id}&date=${encodeURIComponent(draft.date)}&session=${session.id}`}
+              onClick={onClose}
             >
               Continue to live booking <ArrowUpRight size={19} />
             </a>
@@ -438,7 +434,7 @@ export default function BookingDialog({
             </button>
             <p className="booking-footnote">
               Planning only. Live availability and final prices are confirmed on
-              Skedda.
+              the booking page.
             </p>
           </form>
         )}

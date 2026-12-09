@@ -11,18 +11,37 @@ A minimal, photography-led frontend with a full-screen rehearsal image, large ed
 ## Verify
 
 - `npx tsc --noEmit`
-- `npx playwright install --with-deps chromium`
-- `npx playwright test`
+- `npm run build`
 
-The browser tests cover the loader and its timeout, keyboard-accessible room tabs and gallery, session pricing, date validation, equipment selection, draft persistence, downloads, mobile navigation, responsive overflow and automated WCAG accessibility checks.
+The booking flow was also exercised in Chromium across availability, email, details, extras, declined and successful payment, confirmation, My Bookings, admin blocks and mobile layouts.
+
+## Accounts
+
+Run the project with Node.js 24 and `npm run dev`. Open **Sign in** in the navigation to reach `/account`. Both account forms use that page. Vite serves the account API during development and local preview.
+
+- `POST /api/auth/signup` accepts a name, email and password.
+- `POST /api/auth/signin` accepts an email and password.
+- `GET /api/auth/session` returns the current profile, and `POST /api/auth/signout` ends the session.
+
+The backend stores accounts in SQLite at `.data/accounts.sqlite` by default. Set `AUTH_DB_PATH` to change the location. Passwords are salted and hashed with scrypt. Sessions use an HTTP-only cookie and expire after seven days.
+
+For production, serve `dist` over HTTPS, send page URLs such as `/account` to `index.html`, and proxy `/api/auth/*` to the Node server started with `npm run start:api`. Set `NODE_ENV=production` to enable secure cookies, and keep the SQLite file on a persistent volume. The API binds to `127.0.0.1:3000` by default. Set `AUTH_PORT` to change the port. A static-only deployment needs a separately hosted API with these endpoints.
+
+### Google sign-in
+
+Create a Web application OAuth client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Register `http://localhost:5173/api/auth/google/callback` as an authorized redirect URI for local development. Open the site at the same hostname and port. Copy the three `GOOGLE_` settings from `.env.example` into `.env.local`, enter your client ID and secret, and restart the server.
+
+For production, register the public HTTPS callback and set `GOOGLE_REDIRECT_URI` to the same URL. Route `/api/auth/google` and its callback through the same origin that serves `/account`. Keep the client secret in server-only configuration.
+
+Google users return to `/account` with the site's session cookie. Google accounts are identified by Google's account ID. An email already registered through another method requires that existing sign-in method.
 
 ## Frontend Scope
 
-- The session planner is an estimate, not a reservation. It never invents live room availability or accepts payment.
-- Booking and payment are completed on the studio's existing Skedda website. Skedda has not been integrated through an API; the user must select their planned details there again.
-- A session plan is stored locally on the current device and can be downloaded as a text file. No personal information is collected by this frontend.
+- The native booking board at `/book` handles availability, email-first details, backline and stage-lighting extras, a simulated payment, confirmation and self-service changes. The old planner links into the same board.
+- Booking data, availability, admin blocks and the demo holder profile are stored in this browser under `band-booth-booking-demo-v2`. The payment step is clearly labelled as a simulation until the venue API and Stripe Connect are connected.
+- A session plan is stored locally on the current device and can be downloaded as a text file. The account API stores profiles and hashed passwords in SQLite.
 - Contact links use the studio's published email, telephone and Google Maps destination. The contact form opens the visitor's email app with the message pre-filled; it does not claim to send anything from the website.
-- Room dimensions, session times, equipment hire and rates were sourced from `https://www.thebandbooth.com.au/home`. Opening hours and the new-premises update also come from that page. The booking provider remains the authority for current availability, prices and terms.
+- Room dimensions, session times, equipment hire and rates were sourced from `https://www.thebandbooth.com.au/home`. Opening hours and the new-premises update also come from that page. Dates, prices and availability shown in the demo are local sample data, not live bookings.
 - The PA Hire / Storage, About and Contact Us sections reproduce content from `https://www.thebandbooth.com.au/services-4`, `/about-3` and `/contact-3`.
 - Actual Aqua and Blue room photography is supplied by the original website. Other rooms use clearly labelled illustrative layouts instead of invented photographs.
 - The five room-tour videos are linked directly from the original site's Rooms page and play muted, without sound, only while they are on screen.
@@ -38,9 +57,13 @@ The browser tests cover the loader and its timeout, keyboard-accessible room tab
 - `src/components/MorePages.tsx`: Home update, PA Hire / Storage, About and Contact Us sections from the original site.
 - `src/components/RoomTours.tsx`: the room-tour page section with all five original videos.
 - `src/components/AutoVideo.tsx`: shared muted looping video with viewport-aware playback.
-- `src/components/BookingDialog.tsx`: accessible session planner and Skedda handoff.
+- `src/components/BookingDialog.tsx`: accessible session planner that hands off to the native board.
 - `src/components/PhotoViewer.tsx`: full-screen photo viewer with keyboard and swipe controls.
-- `tests/site.spec.ts`: interaction and accessibility checks.
+- `src/pages/BookingWorkspace.tsx`: availability board, checkout, My Bookings and admin dashboard.
+- `src/pages/BookingWorkspace.css`: booking-specific layout and responsive styles.
+- `src/utils/bookingDemo.ts`: local booking domain, pricing, availability, lock-in and demo store.
+- `src/pages/Auth.tsx`: single-page sign-in / create-account experience at `/account`.
+- `src/utils/auth.ts`: auth API client and the signed-in hook.
 
 ## Image Credits
 

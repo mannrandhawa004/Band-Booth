@@ -7,10 +7,11 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 import Nav from "./components/Nav";
 import { Contact, Footer } from "./components/Closing";
-import BookingDialog from "./components/BookingDialog";
+import { BookingPage, MyBookings, AdminDashboard } from "./pages/BookingWorkspace";
 import LoadingScreen from "./components/LoadingScreen";
 import PhotoViewer from "./components/PhotoViewer";
 import Home from "./pages/Home";
@@ -24,6 +25,7 @@ import BandProfilePage from "./pages/BandProfile";
 import { BAND_PROFILES } from "./bands";
 import AboutPage from "./pages/About";
 import ContactPage from "./pages/Contact";
+import AuthPage from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
 function ScrollToTop() {
@@ -47,8 +49,21 @@ function AppShell() {
   const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
-  const [bookingOpen, setBookingOpen] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState<string | undefined>();
+  const navigate = useNavigate();
+  const standaloneAccount = ["/account", "/account/"].includes(location.pathname.toLowerCase());
+  const [welcome, setWelcome] = useState<string | null>(null);
+  const welcomeName = location.state?.welcomeName;
+  useEffect(() => {
+    if (location.pathname !== "/" || typeof welcomeName !== "string") return;
+    setWelcome(welcomeName);
+    navigate("/", { replace: true, state: null });
+  }, [location.pathname, welcomeName, navigate]);
+  useEffect(() => {
+    if (!welcome || !ready) return;
+    const timer = window.setTimeout(() => setWelcome(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [welcome, ready]);
+
   const [activePhoto, setActivePhoto] = useState<number | null>(null);
   const finishLoading = useCallback(() => setLoading(false), []);
 
@@ -61,10 +76,7 @@ function AppShell() {
     };
   }, [ready]);
 
-  const openBooking = useCallback((roomId?: string) => {
-    setSelectedRoom(roomId);
-    setBookingOpen(true);
-  }, []);
+  const openBooking = useCallback((roomId?: string) => { navigate("/book" + (roomId ? "?room=" + roomId : "")); }, [navigate]);
 
   return (
     <>
@@ -81,10 +93,10 @@ function AppShell() {
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <Nav onBook={() => openBooking()} />
+        {!standaloneAccount && <Nav onBook={() => openBooking()} />}
         <main
           id="main"
-          className={location.pathname === "/" ? undefined : "inner-page"}
+          className={location.pathname === "/" || standaloneAccount ? undefined : "inner-page"}
         >
           <Routes>
             <Route
@@ -122,17 +134,18 @@ function AppShell() {
             ))}
             <Route path="/about-3" element={<AboutPage />} />
             <Route path="/contact-3" element={<ContactPage />} />
+            <Route path="/account" element={<AuthPage />} />
+            <Route path="/book" element={<BookingPage />} />
+            <Route path="/account/bookings" element={<MyBookings />} />
+            <Route path="/admin/*" element={<AdminDashboard />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
-          <Contact onBook={() => openBooking()} />
+          {!standaloneAccount && <Contact onBook={() => openBooking()} />}
         </main>
-        <Footer />
+        {!standaloneAccount && <Footer />}
       </div>
-      <BookingDialog
-        open={bookingOpen}
-        initialRoom={selectedRoom}
-        onClose={() => setBookingOpen(false)}
-      />
+
+      <div className="welcome-region" role="status">{ready && location.pathname === "/" && welcome && <div className="welcome-toast">Welcome back, {welcome}!</div>}</div>
       <PhotoViewer
         index={activePhoto}
         onChange={setActivePhoto}
