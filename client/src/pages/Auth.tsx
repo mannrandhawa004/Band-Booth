@@ -162,14 +162,14 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (googleStatus === "success") {
-      if (welcomeName) navigate("/", { replace: true, state: { welcomeName } });
+      if (welcomeName) navigate(session?.user.role === "admin" ? "/admin" : "/", { replace: true, state: { welcomeName } });
       return;
     }
     if (!searchParams.has("google")) return;
     const next = new URLSearchParams(searchParams);
     next.delete("google");
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams, googleStatus, welcomeName, navigate]);
+  }, [searchParams, setSearchParams, googleStatus, welcomeName, navigate, session?.user.role]);
 
   const copy = MODE_COPY[mode];
 
@@ -240,7 +240,7 @@ export default function AuthPage() {
     setNotice(null);
     try {
       const user = await submitAuth(mode, values);
-      navigate('/', { replace: true, state: { welcomeName: user.name || user.email.split('@')[0] } });
+      navigate(user.role === "admin" ? "/admin" : "/", { replace: true, state: { welcomeName: user.name || user.email.split('@')[0] } });
       setValues(EMPTY_VALUES);
       setShowPassword(false);
     } catch (error) {
@@ -268,7 +268,7 @@ export default function AuthPage() {
       {session && (
         <section className="auth-account-summary" aria-label="Signed-in account">
           <span className="auth-avatar" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
-          <div><strong>{session.user.name}</strong><p>{session.user.email}</p></div>
+          <div><strong>{session.user.name}</strong><p>{session.user.email}</p>{session.user.role === "admin" && <Link className="text-link" to="/admin">Admin dashboard</Link>}</div>
           <button type="button" className="auth-signout" disabled={pending} onClick={signOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>
         </section>
       )}

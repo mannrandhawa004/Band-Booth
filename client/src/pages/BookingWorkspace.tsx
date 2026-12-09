@@ -11,6 +11,7 @@ import {
   sessionStartMs, setProfile, statusLabel, today, updateBooking, useDemo,
 } from "../utils/bookingDemo";
 import "./BookingWorkspace.css";
+import AdminCharts, { netOnline } from "./AdminCharts";
 import { useAuthSession, signOutAuth } from "../utils/auth";
 import { ArrowUpRight, X, UserRound, LogOut, CalendarDays, Check, Clock3, MapPin, ShieldCheck } from "lucide-react";
 
@@ -129,7 +130,7 @@ export function ProfilePopup({ close }: { close: () => void }) {
 function Shell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return <section className="bw page-width">
     <div className="bw-banner">Frontend demo · No real payments are taken · Bookings and availability are stored on this device until the API is connected.</div>
-    <div className="bw-heading"><div><p className="bw-eyebrow">THE BAND BOOTH / REHEARSALS</p><h1>{title}</h1><p>{subtitle}</p></div><nav><Link to="/book">Book a session</Link><Link to="/account/bookings">My bookings</Link><Link to="/admin">Admin demo</Link></nav></div>
+    <div className="bw-heading"><div><p className="bw-eyebrow">THE BAND BOOTH / REHEARSALS</p><h1>{title}</h1><p>{subtitle}</p></div><nav><Link to="/book">Book a session</Link><Link to="/account/bookings">My bookings</Link></nav></div>
     {children}
   </section>;
 }
@@ -546,10 +547,10 @@ export function AdminDashboard() {
   const [error, setError] = useState("");
 
   const filtered = state.bookings.filter(b => b.date >= from && b.date <= to && (!room || b.roomId === room) && (b.name + b.email + b.id + b.title + b.organisation).toLowerCase().includes(query.toLowerCase()));
-  const paid = filtered.filter(b => b.status !== "blocked");
-  const net = paid.reduce((s, b) => s + b.onlineTotal - b.refund, 0);
+  const paid = filtered.filter(b => b.paymentStatus === "paid" || b.paymentStatus === "refunded");
+  const net = paid.reduce((s, b) => s + netOnline(b), 0);
   const active = filtered.filter(b => b.status === "confirmed");
-  const days = Math.max(1, (Date.parse(to) - Date.parse(from)) / 86400000 + 1);
+  const days = Math.max(1, (Date.parse(to) - Date.parse(from)) / 86400000 + 1) || 1;
   const possibleSlots = days * (room ? 1 : 5) * 2;
 
   return <Shell title="The studio, at a glance." subtitle="Admin preview · All statistics use the selected period and filters.">
@@ -568,10 +569,8 @@ export function AdminDashboard() {
         ["Session occupancy", Math.round(active.length / possibleSlots * 100) + "%"],
         ["Refunds", money(paid.reduce((s, b) => s + b.refund, 0))],
       ].map(([label, value]) => <article key={label} className="bw-card"><p>{label}</p><strong>{value}</strong></article>)}</div>
-      <div className="bw-analytics">
-        <article className="bw-card"><h2>Room demand</h2><p className="bw-muted">Confirmed sessions in the selected period</p>{ROOMS.map(r => { const count = active.filter(b => b.roomId === r.id).length; return <div className="bw-bar" key={r.id}><span>{r.shortName}</span><meter min={0} max={Math.max(1, active.length)} value={count} /><b>{count}</b></div>; })}</article>
-        <article className="bw-card"><h2>Revenue by room</h2>{ROOMS.map(r => <div className="bw-bar" key={r.id}><span>{r.shortName}</span><strong>{money(paid.filter(b => b.roomId === r.id).reduce((s, b) => s + b.onlineTotal - b.refund, 0))}</strong></div>)}<p className="bw-muted" style={{ marginTop: 12 }}>Backline requested (payable at venue, not in online revenue): {money(active.reduce((s, b) => s + b.backlineTotal, 0))}</p></article>
-      </div>
+      <AdminCharts confirmed={active} paid={paid} from={from} to={to} room={room} />
+      <p className="bw-muted">Backline payable at the venue: {money(active.reduce((sum, booking) => sum + booking.backlineTotal, 0))}</p>
     </>}
 
     {(tab === "Bookings" || tab === "Overview" || tab === "Calendar") && <article className="bw-card"><h2>{tab === "Calendar" ? "Session calendar" : "Booking register"}</h2><div className="bw-table"><table><thead><tr><th>Date / session</th><th>Room</th><th>Holder</th><th>Status</th><th>Online</th><th></th></tr></thead><tbody>{[...filtered].sort((a, b) => sessionStartMs(a.date, a.session) - sessionStartMs(b.date, b.session)).map(b => <tr key={b.id}><td>{formatDateShort(b.date)}<small>{sessionLabel(b.session)}</small></td><td>{getRoom(b.roomId).shortName}</td><td>{b.name || "—"}<small>{b.title || b.email || "Blocked"}</small></td><td><StatusPill status={b.status} /></td><td>{money(b.onlineTotal)}</td><td><button onClick={() => setSelected(b)}>View</button></td></tr>)}</tbody></table>{!filtered.length && <p className="bw-muted">No sessions match these filters.</p>}</div></article>}

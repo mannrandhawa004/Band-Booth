@@ -56,19 +56,7 @@ function digest(token) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function publicUser({ id, name, email }) {
-  return { id, name, email };
-}
-
-export function createAuthHandler({
-  databasePath = process.env.AUTH_DB_PATH || resolve(".data", "accounts.sqlite"),
-  secureCookies = process.env.NODE_ENV === "production",
-  google = {
-    clientId: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    redirectUri: process.env.GOOGLE_REDIRECT_URI,
-  },
-} = {}) {
+function openAccountDatabase(databasePath) {
   if (databasePath !== ":memory:") mkdirSync(dirname(databasePath), { recursive: true });
   const db = new DatabaseSync(databasePath);
   db.exec(`
@@ -81,6 +69,9 @@ export function createAuthHandler({
       salt TEXT NOT NULL,
       password_hash BLOB NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS admin_users (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id)
+    );
     CREATE TABLE IF NOT EXISTS google_identities (
       subject TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL UNIQUE REFERENCES users(id)
@@ -92,10 +83,51 @@ export function createAuthHandler({
     );
   `);
 
+
+  return db;
+}
+
+export async function createAdminAccount({ email, password, databasePath = defaultDatabasePath() }) {
+  const address = email?.trim().toLowerCase();
+  if (!address || !emailPattern.test(address) || address.length > 254 ||
+      !password || password.length < 12 || password.length > 256) {
+    throw new Error("Set ADMIN_EMAIL and an ADMIN_PASSWORD between 12 and 256 characters.");
+  }
+  const salt = randomBytes(16).toString("hex");
+  const passwordHash = await hashPassword(password, salt, 64);
+  const db = openAccountDatabase(databasePath);
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const user = db.prepare("INSERT INTO users (name, email, salt, password_hash) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING id").get("Studio Admin", address, salt, passwordHash);
+    if (!user) throw new Error("That email already has an account. Use a dedicated admin email.");
+    db.prepare("INSERT INTO admin_users (user_id) VALUES (?)").run(user.id);
+    db.exec("COMMIT");
+  } finally {
+    db.close();
+  }
+}
+
+function defaultDatabasePath() {
+  return process.env.AUTH_DB_PATH || resolve(".data", "accounts.sqlite");
+}
+export function createAuthHandler({
+  databasePath = defaultDatabasePath(),
+  secureCookies = process.env.NODE_ENV === "production",
+  google = {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    redirectUri: process.env.GOOGLE_REDIRECT_URI,
+  },
+} = {}) {
+  const db = openAccountDatabase(databasePath);
   const insertUser = db.prepare(`
     INSERT INTO users (name, email, salt, password_hash)
     VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING RETURNING id, name, email
   `);
+  const findAdmin = db.prepare("SELECT 1 FROM admin_users WHERE user_id = ?");
+  function publicUser({ id, name, email }) {
+    return { id, name, email, role: findAdmin.get(id) ? "admin" : "customer" };
+  }
   const findUser = db.prepare("SELECT * FROM users WHERE email = ?");
   const findGoogleUser = db.prepare(`
     SELECT users.id, users.name, users.email
@@ -112,7 +144,7 @@ export function createAuthHandler({
     WHERE token_hash = ? AND expires_at > ?
   `);
   const cookie = (value, age) =>
-    `${COOKIE}=${value}; Path=/api/auth; HttpOnly; SameSite=Lax; Max-Age=${age}${secureCookies ? "; Secure" : ""}`;
+    `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secureCookies ? "; Secure" : ""}`;
 
   const googleFlow = createGoogleFlow(google, secureCookies);
 
@@ -163,7 +195,7 @@ export function createAuthHandler({
       }
       if (action === "session" && request.method === "GET") {
         const user = currentSession ? findSession.get(currentSession, Date.now()) : null;
-        return json(response, 200, { user: user ?? null });
+        return json(response, 200, { user: user ? publicUser(user) : null });
       }
       if (!["signin", "signup", "signout", "session"].includes(action)) {
         return json(response, 404, { message: "Account endpoint not found." });

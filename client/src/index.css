@@ -3439,3 +3439,23 @@ footer[id] {
 .auth-account-summary .auth-signout { margin: 0 0 0 auto; }
 .welcome-region { position: fixed; z-index: 1001; right: 16px; bottom: 20px; max-width: calc(100% - 32px); pointer-events: none; }
 .welcome-toast { padding: 14px 20px; border-left: 4px solid var(--color-coral); background: var(--color-ink); color: white; border-radius: 6px; box-shadow: 0 10px 30px #231f2033; overflow-wrap: anywhere; }
+
+.admin-shell { min-height: 100dvh; background: var(--color-paper); }
+.admin-bar { position: sticky; top: 0; z-index: 40; padding-block: 12px; background: rgba(246, 248, 248, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-line); }
+.admin-bar-inner, .admin-bar nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
+.admin-bar-inner { justify-content: space-between; }
+.admin-brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.admin-brand-link { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--color-ink); }
+.admin-brand-link:hover { color: var(--color-coral-ink); }
+.admin-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--color-sage); border: 1px solid #b8dce0; color: var(--color-coral-ink); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.admin-user-chip { display: inline-flex; align-items: center; gap: 10px; padding: 4px 12px 4px 5px; border-radius: 999px; background: #fff; border: 1px solid var(--color-line); color: var(--color-ink); transition: border-color 150ms ease, box-shadow 150ms ease; }
+.admin-user-chip:hover { border-color: var(--color-coral); box-shadow: 0 2px 8px rgba(0, 135, 154, 0.1); }
+.admin-user-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--color-ink); color: var(--color-paper); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.admin-user-meta { display: grid; line-height: 1.15; }
+.admin-user-meta strong { font-size: 12.5px; font-weight: 600; }
+.admin-user-meta small { font-size: 11px; color: var(--color-muted); }
+.admin-signout-btn { min-height: 38px; padding: 8px 16px; gap: 8px; border-radius: 999px; }
+.admin-bar-error { margin-top: 8px; color: #8f2f2f; font-size: 13px; }
+.admin-subnav { background: #fff; border-bottom: 1px solid var(--color-line); }
+.admin-subnav-inner { display: flex; align-items: center; justify-content: space-between; }
+.admin-session-status { padding-block: 36px; }

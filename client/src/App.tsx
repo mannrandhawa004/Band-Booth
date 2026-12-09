@@ -10,8 +10,11 @@ import {
   useNavigate,
 } from "react-router-dom";
 import Nav from "./components/Nav";
-import { Contact, Footer } from "./components/Closing";
-import { BookingPage, MyBookings, AdminDashboard } from "./pages/BookingWorkspace";
+import { Contact } from "./components/Closing";
+import FuzzyCritterFooter from "./footer/FuzzyCritterFooter";
+import { createDefaultFooterConfig } from "../shared/footer-data.js";
+import { fetchFooterConfig } from "./utils/footerApi";
+import { BookingPage, MyBookings } from "./pages/BookingWorkspace";
 import LoadingScreen from "./components/LoadingScreen";
 import PhotoViewer from "./components/PhotoViewer";
 import Home from "./pages/Home";
@@ -26,6 +29,7 @@ import { BAND_PROFILES } from "./bands";
 import AboutPage from "./pages/About";
 import ContactPage from "./pages/Contact";
 import AuthPage from "./pages/Auth";
+import AdminPage from "./pages/Admin";
 import NotFound from "./pages/NotFound";
 
 function ScrollToTop() {
@@ -51,13 +55,31 @@ function AppShell() {
   const [ready, setReady] = useState(false);
   const navigate = useNavigate();
   const standaloneAccount = ["/account", "/account/"].includes(location.pathname.toLowerCase());
+  const standaloneAdmin = /^\/admin(?:\/|$)/i.test(location.pathname);
+  const standaloneFooter = location.pathname === "/footer";
+  const standalone = standaloneAccount || standaloneAdmin || standaloneFooter;
+  const [footerConfig, setFooterConfig] = useState(() => createDefaultFooterConfig());
   const [welcome, setWelcome] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchFooterConfig()
+      .then((next) => {
+        if (!cancelled) setFooterConfig(next);
+      })
+      .catch(() => {
+        // Keep the bundled defaults when the API is unavailable (e.g. static preview).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const welcomeName = location.state?.welcomeName;
   useEffect(() => {
-    if (location.pathname !== "/" || typeof welcomeName !== "string") return;
+    if ((!standaloneAdmin && location.pathname !== "/") || typeof welcomeName !== "string") return;
     setWelcome(welcomeName);
-    navigate("/", { replace: true, state: null });
-  }, [location.pathname, welcomeName, navigate]);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, welcomeName, navigate, standaloneAdmin]);
   useEffect(() => {
     if (!welcome || !ready) return;
     const timer = window.setTimeout(() => setWelcome(null), 5000);
@@ -93,10 +115,10 @@ function AppShell() {
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        {!standaloneAccount && <Nav onBook={() => openBooking()} />}
+        {!standalone && <Nav onBook={() => openBooking()} />}
         <main
           id="main"
-          className={location.pathname === "/" || standaloneAccount ? undefined : "inner-page"}
+          className={location.pathname === "/" || standalone ? undefined : "inner-page"}
         >
           <Routes>
             <Route
@@ -137,15 +159,26 @@ function AppShell() {
             <Route path="/account" element={<AuthPage />} />
             <Route path="/book" element={<BookingPage />} />
             <Route path="/account/bookings" element={<MyBookings />} />
-            <Route path="/admin/*" element={<AdminDashboard />} />
+            <Route path="/admin/*" element={<AdminPage />} />
+            <Route
+              path="/footer"
+              element={
+                <FuzzyCritterFooter
+                  config={footerConfig}
+                  autoDrop
+                  variant="preview"
+                  className="fc-footer--standalone"
+                />
+              }
+            />
             <Route path="*" element={<NotFound />} />
           </Routes>
-          {!standaloneAccount && <Contact onBook={() => openBooking()} />}
+          {!standalone && <Contact onBook={() => openBooking()} />}
         </main>
-        {!standaloneAccount && <Footer />}
+        {!standalone && <FuzzyCritterFooter config={footerConfig} />}
       </div>
 
-      <div className="welcome-region" role="status">{ready && location.pathname === "/" && welcome && <div className="welcome-toast">Welcome back, {welcome}!</div>}</div>
+      <div className="welcome-region" role="status">{ready && (location.pathname === "/" || standaloneAdmin) && welcome && <div className="welcome-toast">Welcome back, {welcome}!</div>}</div>
       <PhotoViewer
         index={activePhoto}
         onChange={setActivePhoto}

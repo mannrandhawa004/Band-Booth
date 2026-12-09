@@ -1,0 +1,23 @@
+
+.admin-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-block: 18px;
+}
+.admin-charts .admin-chart { min-width: 0; margin: 0; }
+.admin-chart h2 { margin-bottom: 6px; }
+.admin-trend { grid-column: 1 / -1; }
+.admin-chart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.admin-chart-heading .bw-tabs { margin: 0; }
+.admin-chart-empty { padding-block: 20px; }
+@media (max-width: 760px) {
+  .admin-charts { grid-template-columns: 1fr; }
+}
+.admin-chart .recharts-wrapper { font-size: 12px; }
