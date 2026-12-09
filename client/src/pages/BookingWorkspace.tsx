@@ -12,7 +12,7 @@ import {
 } from "../utils/bookingDemo";
 import "./BookingWorkspace.css";
 import { useAuthSession, signOutAuth } from "../utils/auth";
-import { ArrowUpRight, X, UserRound, LogOut, CalendarDays, Clock3, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, X, UserRound, LogOut, CalendarDays, Check, Clock3, MapPin, ShieldCheck } from "lucide-react";
 
 type Step = "board" | "email" | "details" | "payment" | "confirmation";
 type Draft = {
@@ -151,6 +151,24 @@ function StatusPill({ status }: { status: Booking["status"] }) {
   return <span className={"bw-pill bw-pill-" + status}>{statusLabel(status)}</span>;
 }
 
+type SlotAvailability = { available: boolean; kind: "available" | "booked" | "blocked" | "too-soon" | "outside-window" | "past"; label: string; hint: string; reason: string | null };
+
+function slotAvailability(roomId: RoomId, dateStr: string, session: SessionId, excludeId?: string): SlotAvailability {
+  const reason = availabilityReason(roomId, dateStr, session, excludeId);
+  if (!reason) return { available: true, kind: "available", label: "Available", hint: "Tap to select", reason: null };
+  if (reason === "Unavailable") return { available: false, kind: "booked", label: "Booked", hint: "Already booked", reason };
+  if (reason === "Blocked by venue") return { available: false, kind: "blocked", label: "Blocked", hint: "Blocked by venue", reason };
+  if (reason.startsWith("Too soon")) return { available: false, kind: "too-soon", label: "Too soon", hint: "Needs 1 hour notice", reason };
+  if (reason.startsWith("Outside")) return { available: false, kind: "outside-window", label: "Outside window", hint: "Beyond 28-day window", reason };
+  return { available: false, kind: "past", label: "Past", hint: "Session has passed", reason };
+}
+
+function SlotStatusPill({ slot, selected }: { slot: SlotAvailability; selected?: boolean }) {
+  if (selected) return <span className="bw-status-pill is-selected-pill"><Check size={13} aria-hidden="true" /> Selected</span>;
+  if (slot.available) return <span className="bw-status-pill is-available-pill"><span className="bw-status-dot" aria-hidden="true" />Available</span>;
+  return <span className={"bw-status-pill is-unavailable-pill is-" + slot.kind}><X size={12} aria-hidden="true" />{slot.label}</span>;
+}
+
 export function BookingPage() {
   const state = useDemo();
   const [params] = useSearchParams();
@@ -165,6 +183,7 @@ export function BookingPage() {
     return room && ROOMS.some(r => r.id === room) ? room as RoomId : "";
   });
   const [view, setView] = useState<"Day" | "Month" | "Grid" | "List">("Day");
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [step, setStep] = useState<Step>("board");
   const [error, setError] = useState("");
@@ -191,6 +210,11 @@ export function BookingPage() {
   }, [params, date, original, state.profile]);
 
   const shownRooms = useMemo(() => ROOMS.filter(r => !filter || filter === r.id), [filter]);
+  const daySummary = useMemo(() => {
+    let free = 0;
+    shownRooms.forEach(r => { SESSIONS.forEach(s => { if (slotAvailability(r.id, date, s.id, original?.id).available) free += 1; }); });
+    return { free, total: shownRooms.length * SESSIONS.length };
+  }, [shownRooms, date, original]);
 
   function selectSession(roomId: RoomId, session: SessionId) {
     const reason = availabilityReason(roomId, date, session, original?.id);
@@ -270,39 +294,75 @@ export function BookingPage() {
         <label>Room<select value={filter} onChange={e => setFilter(e.target.value as RoomId | "")}><option value="">All rooms</option>{ROOMS.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <div className="bw-tabs" aria-label="Calendar view">{(["Day", "Month", "Grid", "List"] as const).map(v => <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v}</button>)}</div>
       </div>
-      <p className="bw-muted" style={{ marginTop: -8, marginBottom: 18 }}>Booking window: up to {BOOKING_WINDOW_DAYS} days ahead · minimum 1 hour notice · Australia/Melbourne.</p>
+      <p className="bw-muted" style={{ marginTop: -8, marginBottom: 14 }}>{SESSIONS.map(s => `${s.name} ${s.label}`).join(" · ")} · Up to {BOOKING_WINDOW_DAYS} days ahead · 1 hour notice · Melbourne time.</p>
+
+      <div className="bw-availability-summary" aria-live="polite">
+        <p className="bw-availability-count">
+          <strong>{daySummary.free} of {daySummary.total} session{daySummary.total === 1 ? "" : "s"} available</strong>
+          <span className="bw-summary-date"><CalendarDays size={14} aria-hidden="true" />{formatDateShort(date)}</span>
+          {daySummary.free === 0 && <span className="bw-availability-none">— try another date or room</span>}
+        </p>
+        <ul className="bw-legend" aria-label="Availability legend">
+          <li><span className="bw-legend-swatch is-available" aria-hidden="true" />Available — tap to select</li>
+          <li><span className="bw-legend-swatch is-selected" aria-hidden="true" />Selected</li>
+          <li><span className="bw-legend-swatch is-unavailable" aria-hidden="true" />Unavailable</li>
+        </ul>
+        <button type="button" className="bw-available-toggle" aria-pressed={availableOnly} onClick={() => setAvailableOnly(v => !v)}>
+          <span className="bw-toggle-track" aria-hidden="true"><span className="bw-toggle-thumb" /></span>
+          Available only
+        </button>
+      </div>
 
       {view === "Month" && <div className="bw-month">{monthDays.map(d => {
         const free = shownRooms.reduce((n, r) => n + SESSIONS.filter(s => isSessionAvailable(r.id, d, s.id, original?.id)).length, 0);
+        const total = shownRooms.length * SESSIONS.length;
         const isSelected = d === date;
-        return <button key={d} className={isSelected ? "bw-month-selected" : undefined} aria-pressed={isSelected} onClick={() => { setDate(d); setView("Day"); setDraft(null); }}>
+        const classes = ["bw-month-cell", free === 0 ? "is-full" : "has-free", isSelected ? "bw-month-selected" : ""].filter(Boolean).join(" ");
+        return <button key={d} className={classes} aria-pressed={isSelected} aria-label={`${formatDateLong(d)}, ${free === 0 ? "fully booked" : free + " of " + total + " sessions available"}`} onClick={() => { setDate(d); setView("Day"); setDraft(null); }}>
           <strong>{formatDateCompact(d)}</strong>
           <span>{new Date(d + "T12:00:00Z").toLocaleDateString("en-AU", { weekday: "short", timeZone: "UTC" })}</span>
-          <span>{free} session{free === 1 ? "" : "s"} free</span>
+          <span className="bw-month-status">{free === 0 ? "Fully booked" : `${free} of ${total} free`}</span>
+          <span className="bw-month-bar" aria-hidden="true"><span style={{ width: `${total ? Math.round(free / total * 100) : 0}%` }} /></span>
         </button>;
       })}</div>}
 
-      {view === "Grid" && <article className="bw-card" style={{ overflowX: "auto" }}><table className="bw-grid-table"><thead><tr><th>Session</th>{shownRooms.map(r => <th key={r.id}><button className="bw-room-title" onClick={() => setInfoRoom(r.id)} style={{ color: r.color }}>{r.shortName}</button></th>)}</tr></thead><tbody>{SESSIONS.map(s => <tr key={s.id}><th><div>{s.name}</div><small>{s.label}</small></th>{shownRooms.map(r => { const ok = isSessionAvailable(r.id, date, s.id, original?.id); const selected = draft?.roomId === r.id && draft.session === s.id && draft.date === date; return <td key={r.id}><button className={"bw-cell" + (selected ? " is-selected" : "")} disabled={!ok} aria-pressed={selected} onClick={() => selectSession(r.id, s.id)}><span>{ok ? money(sessionPrice(r.id, date, s.id)) : "Unavailable"}</span></button></td>; })}</tr>)}</tbody></table></article>}
+      {view === "Grid" && <article className="bw-card" style={{ overflowX: "auto" }}><table className="bw-grid-table"><thead><tr><th>Session</th>{shownRooms.map(r => <th key={r.id}><button className="bw-room-title" onClick={() => setInfoRoom(r.id)} style={{ color: r.color }}>{r.shortName}</button></th>)}</tr></thead><tbody>{SESSIONS.map(s => <tr key={s.id}><th><div>{s.name}</div><small>{s.label}</small></th>{shownRooms.map(r => { const slot = slotAvailability(r.id, date, s.id, original?.id); const selected = draft?.roomId === r.id && draft.session === s.id && draft.date === date; const hidden = availableOnly && !slot.available; return <td key={r.id}><button className={"bw-cell" + (selected ? " is-selected bw-cell--selected" : slot.available ? " bw-cell--available" : " bw-cell--unavailable is-" + slot.kind)} disabled={!slot.available} aria-pressed={selected} aria-label={`${r.name}, ${s.name} ${s.label}, ${selected ? "selected" : slot.available ? "available, " + money(sessionPrice(r.id, date, s.id)) : slot.label + ". " + (slot.reason || "")}`} data-state={selected ? "selected" : slot.kind} onClick={() => selectSession(r.id, s.id)}>{hidden ? <span aria-hidden="true">—</span> : selected ? <span className="bw-cell-main"><Check size={15} aria-hidden="true" />{money(sessionPrice(r.id, date, s.id))}</span> : slot.available ? <span className="bw-cell-main">{money(sessionPrice(r.id, date, s.id))}<small>Available</small></span> : <span className="bw-cell-main"><X size={13} aria-hidden="true" />{slot.label}</span>}</button></td>; })}</tr>)}</tbody></table></article>}
 
-      {view === "List" && <div className="bw-list-view">{shownRooms.map(r => <article className="bw-card" key={r.id}><div className="bw-list-head"><div><button className="bw-room-title" onClick={() => setInfoRoom(r.id)}><span className="room-dot" style={{ background: r.color }} /> {r.name}</button><p className="bw-muted">{r.size}</p></div></div><div className="bw-list-slots">{SESSIONS.map(s => { const ok = isSessionAvailable(r.id, date, s.id, original?.id); const selected = draft?.roomId === r.id && draft.session === s.id && draft.date === date; const reason = availabilityReason(r.id, date, s.id, original?.id); return <button key={s.id} className={"bw-slot bw-slot-row" + (selected ? " is-selected" : "")} disabled={!ok} aria-pressed={selected} onClick={() => selectSession(r.id, s.id)}><div><strong>{s.label}</strong><small>{s.name} · 6.5 hours</small></div><div className="bw-slot-right"><span>{money(sessionPrice(r.id, date, s.id))}</span><small>{ok ? "Available" : reason}</small></div></button>; })}</div></article>)}</div>}
+      {view === "List" && <div className="bw-list-view">{shownRooms.map(r => {
+        const roomSlots = SESSIONS.map(s => slotAvailability(r.id, date, s.id, original?.id));
+        const roomFree = roomSlots.filter(x => x.available).length;
+        return <article className="bw-card" key={r.id}><div className="bw-list-head"><div><button className="bw-room-title" onClick={() => setInfoRoom(r.id)}><span className="room-dot" style={{ background: r.color }} /> {r.name}</button><p className="bw-muted">{r.size}</p></div><span className={"bw-room-availability" + (roomFree ? "" : " is-none")}>{roomFree ? `${roomFree} of 2 available` : "Fully booked"}</span></div><div className="bw-list-slots">{SESSIONS.map((s, idx) => { const slot = roomSlots[idx]; const selected = draft?.roomId === r.id && draft.session === s.id && draft.date === date; if (availableOnly && !slot.available) return null; return <button key={s.id} className={"bw-slot bw-slot-row" + (selected ? " is-selected bw-slot--selected" : slot.available ? " bw-slot--available" : " bw-slot--unavailable is-" + slot.kind)} disabled={!slot.available} aria-pressed={selected} aria-label={`${r.name}, ${s.name} ${s.label}, ${selected ? "selected" : slot.available ? "available, " + money(sessionPrice(r.id, date, s.id)) + ". Tap to select" : slot.label + ". " + (slot.reason || "")}`} data-state={selected ? "selected" : slot.kind} onClick={() => selectSession(r.id, s.id)}><span className="bw-slot-row-main"><strong>{s.name} · {s.label}</strong><small>6.5 hours · {selected ? "Ready to book" : slot.available ? "Tap to select this session" : slot.hint}</small></span><span className="bw-slot-right"><SlotStatusPill slot={slot} selected={selected} /><span className="bw-slot-price">{money(sessionPrice(r.id, date, s.id))}</span></span></button>; })}{availableOnly && roomFree === 0 && <p className="bw-muted bw-list-none">No available sessions in this room on {formatDateShort(date)}.</p>}</div></article>;
+      })}</div>}
 
-      {view === "Day" && <div className="bw-room-grid">{shownRooms.map(r => <article className="bw-room" key={r.id} style={{ borderTopColor: r.color }}>
-        <button className="bw-room-title" onClick={() => setInfoRoom(r.id)}>{r.name} <span aria-hidden="true">↗</span></button>
+      {view === "Day" && <div className="bw-room-grid">{shownRooms.map(r => {
+        const roomSlots = SESSIONS.map(s => slotAvailability(r.id, date, s.id, original?.id));
+        const roomFree = roomSlots.filter(x => x.available).length;
+        return <article className={"bw-room" + (draft?.roomId === r.id ? " bw-room--selected" : "")} key={r.id} style={{ borderTopColor: r.color }}>
+        <div className="bw-room-head">
+          <button className="bw-room-title" onClick={() => setInfoRoom(r.id)}>{r.name} <span aria-hidden="true">↗</span></button>
+          <span className={"bw-room-availability" + (roomFree ? "" : " is-none")}>{roomFree ? `${roomFree} of 2 available` : "Fully booked"}</span>
+        </div>
         <p>{r.size}</p>
         {SESSIONS.map((s, idx) => {
-          const ok = isSessionAvailable(r.id, date, s.id, original?.id);
+          const slot = roomSlots[idx];
           const selected = draft?.roomId === r.id && draft.session === s.id && draft.date === date;
-          const reason = availabilityReason(r.id, date, s.id, original?.id);
+          if (availableOnly && !slot.available) return null;
           return <div key={s.id}>
-            {idx === 1 && <p className="bw-gap">4:30 pm – 5:00 pm · Changeover (not bookable)</p>}
-            <button className={"bw-slot" + (selected ? " is-selected" : "")} disabled={!ok} aria-pressed={selected} aria-label={`${r.name} ${formatDateShort(date)} ${s.label}${ok ? "" : ", unavailable"}`} onClick={() => selectSession(r.id, s.id)}>
-              <strong>{s.label}</strong>
-              <span>{ok ? money(sessionPrice(r.id, date, s.id)) + " · Available" : (reason || "Unavailable")}</span>
-              <small>6.5-hour session · 30-minute grid</small>
+            {idx === 1 && !availableOnly && <p className="bw-gap" aria-hidden="true"><Clock3 size={12} aria-hidden="true" /> 4:30–5:00 pm · Changeover</p>}
+            <button className={"bw-slot" + (selected ? " is-selected bw-slot--selected" : slot.available ? " bw-slot--available" : " bw-slot--unavailable is-" + slot.kind)} disabled={!slot.available} aria-pressed={selected} aria-label={`${r.name}, ${formatDateShort(date)}, ${s.name} ${s.label}, ${selected ? "selected, " + money(sessionPrice(r.id, date, s.id)) : slot.available ? "available, " + money(sessionPrice(r.id, date, s.id)) + ". Tap to select" : slot.label + ". " + (slot.reason || "Unavailable")}`} data-state={selected ? "selected" : slot.kind} onClick={() => selectSession(r.id, s.id)}>
+              <span className="bw-slot-top"><strong>{s.name}</strong><SlotStatusPill slot={slot} selected={selected} /></span>
+              <span className="bw-slot-time">{s.label}</span>
+              <span className="bw-slot-bottom">
+                <span className="bw-slot-price">{money(sessionPrice(r.id, date, s.id))}</span>
+                <span className="bw-slot-cta">{selected ? "Ready to book →" : slot.available ? "Tap to select →" : slot.hint}</span>
+              </span>
+              <small>6.5-hour session · Melbourne time</small>
             </button>
           </div>;
         })}
-      </article>)}</div>}
+        {availableOnly && roomFree === 0 && <p className="bw-room-none">No available sessions<br />on {formatDateShort(date)}</p>}
+      </article>;
+      })}</div>}
 
       {error && <p role="alert" className="bw-error" style={{ marginTop: 16 }}>{error}</p>}
 
