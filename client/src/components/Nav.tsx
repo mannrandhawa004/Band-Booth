@@ -8,7 +8,6 @@ import { Brand } from "./shared";
 
 const links = [
   { label: "Rooms", to: "/rooms" },
-  { label: "Tours", to: "/general-6" },
   { label: "Studio", to: "/studio" },
   { label: "Rates", to: "/pricing" },
   { label: "Hire", to: "/services-4" },
