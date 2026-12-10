@@ -1,4 +1,4 @@
-﻿import { createPortal } from "react-dom";
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -13,7 +13,25 @@ import {
 import "./BookingWorkspace.css";
 import AdminCharts, { netOnline } from "./AdminCharts";
 import { useAuthSession, signOutAuth } from "../utils/auth";
-import { ArrowUpRight, X, UserRound, LogOut, CalendarDays, Check, Clock3, MapPin, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  ArrowUpRight,
+  Ban,
+  BookOpen,
+  CalendarDays,
+  Check,
+  Clock3,
+  DollarSign,
+  LogOut,
+  MapPin,
+  Percent,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
 
 type Step = "board" | "email" | "details" | "payment" | "confirmation";
 type Draft = {
@@ -546,100 +564,559 @@ export function AdminDashboard() {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
 
-  const filtered = state.bookings.filter(b => b.date >= from && b.date <= to && (!room || b.roomId === room) && (b.name + b.email + b.id + b.title + b.organisation).toLowerCase().includes(query.toLowerCase()));
+  const filtered = state.bookings.filter(
+    b =>
+      b.date >= from &&
+      b.date <= to &&
+      (!room || b.roomId === room) &&
+      (b.name + b.email + b.id + b.title + b.organisation).toLowerCase().includes(query.toLowerCase()),
+  );
   const paid = filtered.filter(b => b.paymentStatus === "paid" || b.paymentStatus === "refunded");
   const net = paid.reduce((s, b) => s + netOnline(b), 0);
   const active = filtered.filter(b => b.status === "confirmed");
   const days = Math.max(1, (Date.parse(to) - Date.parse(from)) / 86400000 + 1) || 1;
   const possibleSlots = days * (room ? 1 : 5) * 2;
+  const occupancy = Math.round((active.length / possibleSlots) * 100);
+  const totalRefunds = paid.reduce((s, b) => s + b.refund, 0);
+  const refundedCount = paid.filter(b => b.refund > 0).length;
+  const backlinePayable = active.reduce((sum, booking) => sum + booking.backlineTotal, 0);
+  const avgPerSession = active.length ? Math.round(net / active.length) : 0;
 
-  return <Shell title="The studio, at a glance." subtitle="Admin preview · All statistics use the selected period and filters.">
-    <div className="bw-tabs">{(["Overview", "Bookings", "Calendar", "Customers", "Rules", "Activity"] as const).map(t => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>
-    <div className="bw-toolbar">
-      <label>From<input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} /></label>
-      <label>To<input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} /></label>
-      <label>Room<select value={room} onChange={e => setRoom(e.target.value as RoomId | "")}><option value="">All rooms</option>{ROOMS.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-      <label>Search<input placeholder="Holder, email or reference" value={query} onChange={e => setQuery(e.target.value)} /></label>
-    </div>
+  const isDefaultRange = from === day(-7) && to === day(7) && !room && !query;
+  function applyPreset(startOffset: number, endOffset: number) {
+    setFrom(day(startOffset));
+    setTo(day(endOffset));
+  }
+  function resetFilters() {
+    setFrom(day(-7));
+    setTo(day(7));
+    setRoom("");
+    setQuery("");
+  }
 
-    {tab === "Overview" && <>
-      <div className="bw-stats">{[
-        ["Net online revenue", money(net)],
-        ["Confirmed sessions", String(active.length)],
-        ["Session occupancy", Math.round(active.length / possibleSlots * 100) + "%"],
-        ["Refunds", money(paid.reduce((s, b) => s + b.refund, 0))],
-      ].map(([label, value]) => <article key={label} className="bw-card"><p>{label}</p><strong>{value}</strong></article>)}</div>
-      <AdminCharts confirmed={active} paid={paid} from={from} to={to} room={room} />
-      <p className="bw-muted">Backline payable at the venue: {money(active.reduce((sum, booking) => sum + booking.backlineTotal, 0))}</p>
-    </>}
+  const tabMeta: Array<{ id: typeof tab; label: string; badge?: number }> = [
+    { id: "Overview", label: "Overview" },
+    { id: "Bookings", label: "Bookings", badge: filtered.length },
+    { id: "Calendar", label: "Calendar" },
+    { id: "Customers", label: "Customers" },
+    { id: "Rules", label: "Rules" },
+    { id: "Activity", label: "Activity", badge: state.audit.length },
+  ];
 
-    {(tab === "Bookings" || tab === "Overview" || tab === "Calendar") && <article className="bw-card"><h2>{tab === "Calendar" ? "Session calendar" : "Booking register"}</h2><div className="bw-table"><table><thead><tr><th>Date / session</th><th>Room</th><th>Holder</th><th>Status</th><th>Online</th><th></th></tr></thead><tbody>{[...filtered].sort((a, b) => sessionStartMs(a.date, a.session) - sessionStartMs(b.date, b.session)).map(b => <tr key={b.id}><td>{formatDateShort(b.date)}<small>{sessionLabel(b.session)}</small></td><td>{getRoom(b.roomId).shortName}</td><td>{b.name || "—"}<small>{b.title || b.email || "Blocked"}</small></td><td><StatusPill status={b.status} /></td><td>{money(b.onlineTotal)}</td><td><button onClick={() => setSelected(b)}>View</button></td></tr>)}</tbody></table>{!filtered.length && <p className="bw-muted">No sessions match these filters.</p>}</div></article>}
+  const uniqueCustomers = [...new Set(filtered.filter(b => b.email).map(b => b.email))];
 
-    {tab === "Calendar" && <form className="bw-card" onSubmit={e => {
-      e.preventDefault();
-      try {
-        if (!reason.trim()) throw new Error("A reason is required for admin blocks.");
-        const conflict = state.bookings.find(b => b.roomId === blockRoom && b.date === blockDate && b.session === blockSession && b.status !== "cancelled" && b.status !== "expired");
-        if (conflict) throw new Error("That session already has a booking or block.");
-        const booking: Booking = {
-          id: createBlockId(), roomId: blockRoom, date: blockDate, session: blockSession,
-          startAt: new Date(sessionStartMs(blockDate, blockSession)).toISOString(),
-          endAt: new Date(sessionEndMs(blockDate, blockSession)).toISOString(),
-          name: "Venue block", email: "", phone: "", title: reason.trim(), organisation: "", backline: [], lighting: false,
-          onlineTotal: 0, backlineTotal: 0, currency: "AUD", status: "blocked", paymentStatus: "unpaid", refund: 0, notes: reason.trim(), createdAt: new Date().toISOString(), source: "admin",
-        };
-        book(booking);
-        setReason(""); setError("");
-      } catch (err) { setError((err as Error).message); }
-    }}>
-      <h2>Block a session</h2>
-      <p className="bw-muted">Create an admin block for maintenance, private use, or an out-of-hours override record.</p>
-      <div className="bw-toolbar">
-        <label>Date<input required type="date" value={blockDate} onChange={e => setBlockDate(e.target.value)} /></label>
-        <label>Room<select value={blockRoom} onChange={e => setBlockRoom(e.target.value as RoomId)}>{ROOMS.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-        <label>Session<select value={blockSession} onChange={e => setBlockSession(e.target.value as SessionId)}>{SESSIONS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-        <label>Reason<input required value={reason} onChange={e => setReason(e.target.value)} placeholder="Maintenance, private event..." /></label>
+  return (
+    <Shell title="The studio, at a glance." subtitle="Admin workspace · All metrics and registers reflect the selected date range and filters.">
+      <div className="bw-admin-nav-row">
+        <div className="bw-tabs" role="tablist" aria-label="Dashboard views">
+          {tabMeta.map(item => (
+            <button key={item.id} role="tab" aria-selected={tab === item.id} aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>
+              {item.label}
+              {typeof item.badge === "number" && <span className="bw-tab-count">{item.badge}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="bw-presets" role="group" aria-label="Quick date presets">
+          <button type="button" className={from === day(-7) && to === day(7) ? "is-active" : ""} onClick={() => applyPreset(-7, 7)}>
+            ±7 days
+          </button>
+          <button type="button" className={from === day(-13) && to === day(0) ? "is-active" : ""} onClick={() => applyPreset(-13, 0)}>
+            Last 14d
+          </button>
+          <button type="button" className={from === day(-29) && to === day(0) ? "is-active" : ""} onClick={() => applyPreset(-29, 0)}>
+            Last 30d
+          </button>
+          <button type="button" className={from === day(0) && to === day(14) ? "is-active" : ""} onClick={() => applyPreset(0, 14)}>
+            Next 14d
+          </button>
+        </div>
       </div>
-      <button className="bw-primary" type="submit">Create block</button>
-      {error && <p role="alert" className="bw-error">{error}</p>}
-    </form>}
 
-    {tab === "Customers" && <div className="bw-bookings">{[...new Set(filtered.filter(b => b.email).map(b => b.email))].map(email => {
-      const customer = filtered.filter(b => b.email === email);
-      return <article className="bw-card" key={email}><h2>{customer[0].name || "Unknown"}</h2><p>{email}</p><p>{customer[0].phone || "No phone"}</p><p>{customer.length} booking{customer.length === 1 ? "" : "s"} · {money(customer.reduce((s, b) => s + b.onlineTotal - b.refund, 0))} net</p></article>;
-    })}{!filtered.some(b => b.email) && <div className="bw-card"><p className="bw-muted">No customers in this period.</p></div>}</div>}
+      <section className="bw-card bw-admin-filter-card" aria-label="Filters">
+        <div className="bw-toolbar bw-admin-toolbar">
+          <label>
+            From
+            <input type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} />
+          </label>
+          <label>
+            To
+            <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} />
+          </label>
+          <label>
+            Room
+            <select value={room} onChange={e => setRoom(e.target.value as RoomId | "")}>
+              <option value="">All rooms</option>
+              {ROOMS.map(r => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="bw-search-field">
+            Search
+            <span className="bw-search-wrap">
+              <Search size={15} aria-hidden="true" />
+              <input placeholder="Holder, email or reference" value={query} onChange={e => setQuery(e.target.value)} />
+              {query && (
+                <button type="button" className="bw-search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          </label>
+        </div>
+        <div className="bw-filter-meta">
+          <span className="bw-muted">
+            Showing <strong>{filtered.length}</strong> record{filtered.length === 1 ? "" : "s"} across <strong>{days}</strong> day{days === 1 ? "" : "s"}
+          </span>
+          {!isDefaultRange && (
+            <button type="button" className="bw-reset-link" onClick={resetFilters}>
+              Reset filters
+            </button>
+          )}
+        </div>
+      </section>
 
-    {tab === "Rules" && <article className="bw-card">
-      <h2>Venue rules</h2>
-      <p><strong>Timezone:</strong> Australia/Melbourne · <strong>Currency:</strong> AUD · <strong>Payment:</strong> full upfront (Stripe Connect in production)</p>
-      <p><strong>Sessions:</strong> 10:00–16:30 and 17:00–23:30 daily (6.5 hours). 16:30–17:00 changeover is not bookable.</p>
-      <p><strong>Booking window:</strong> minimum 1 hour notice, maximum 28 days ahead.</p>
-      <p><strong>Lock-in:</strong> strict, 48 hours before session start. No self-service changes/cancellations after lock-in.</p>
-      <p><strong>Pricing:</strong> Monday–Friday day session $70 for any room. Other sessions: Purple $75, Aqua $80, Pink $80, Blue $80, Green $85.</p>
-      <p><strong>Add-on:</strong> Stage Lighting (Green Room only) $15 online, max 1.</p>
-      <p><strong>Backline (payable separately):</strong> Full Drum Kit $40, Drums Only $25, Guitar Amp $25, Bass Amp $25, Electric Piano $25, Cymbals $15.</p>
-      <p><strong>Policy:</strong> {POLICY_SUMMARY}</p>
-      <p className="bw-muted">Rules are shown for review in this frontend demo. Configuration editing will be connected to the venue API.</p>
-    </article>}
+      {tab === "Overview" && (
+        <>
+          <div className="bw-stats">
+            <article className="bw-card bw-stat-card bw-stat--cyan">
+              <div className="bw-stat-head">
+                <p>Net online revenue</p>
+                <span className="bw-stat-icon" aria-hidden="true">
+                  <DollarSign size={16} />
+                </span>
+              </div>
+              <strong>{money(net)}</strong>
+              <small className="bw-stat-sub">Avg {money(avgPerSession)} per confirmed session</small>
+            </article>
 
-    {tab === "Activity" && <article className="bw-card"><h2>Activity log</h2><div className="bw-audit">{state.audit.map((entry, i) => <p key={i}>{entry}</p>)}</div></article>}
+            <article className="bw-card bw-stat-card bw-stat--teal">
+              <div className="bw-stat-head">
+                <p>Confirmed sessions</p>
+                <span className="bw-stat-icon" aria-hidden="true">
+                  <CalendarDays size={16} />
+                </span>
+              </div>
+              <strong>{active.length}</strong>
+              <small className="bw-stat-sub">Venue backline: {money(backlinePayable)}</small>
+            </article>
 
-    {selected && <Modal title={selected.id} close={() => setSelected(null)}>
-      <div className="bw-card-head" style={{ marginBottom: 12 }}><p className="bw-eyebrow">{getRoom(selected.roomId).name}</p><StatusPill status={selected.status} /></div>
-      <Summary value={selected} />
-      <p><strong>Holder:</strong> {selected.name || "—"} · {selected.email || "—"} · {selected.phone || "—"}</p>
-      {selected.title && <p><strong>Title:</strong> {selected.title}</p>}
-      {selected.organisation && <p><strong>Organisation:</strong> {selected.organisation}</p>}
-      <p><strong>Backline:</strong> {selected.backline.length ? backlineNames(selected.backline).join(", ") : "None"} {selected.backline.length ? `(${money(selected.backlineTotal)} payable separately)` : ""}</p>
-      <p><strong>Created:</strong> {new Date(selected.createdAt).toLocaleString("en-AU", { timeZone: TIMEZONE })}</p>
-      {selected.cancelledAt && <p><strong>Cancelled:</strong> {new Date(selected.cancelledAt).toLocaleString("en-AU", { timeZone: TIMEZONE })}</p>}
-      <label>Admin notes / action reason<textarea value={selected.notes} onChange={e => setSelected({ ...selected, notes: e.target.value })} /></label>
-      <div className="bw-actions">
-        <button onClick={() => { updateBooking(selected); setSelected(null); }}>Save notes</button>
-        {selected.status !== "cancelled" && <button className="bw-danger" disabled={!selected.notes.trim()} onClick={() => { try { const refund = selected.status === "blocked" ? 0 : selected.onlineTotal; updateBooking({ ...selected, status: "cancelled", paymentStatus: refund > 0 ? "refunded" : selected.paymentStatus, refund, cancelledAt: new Date().toISOString() }); setSelected(null); } catch (e) { setError((e as Error).message); } }}>{selected.status === "blocked" ? "Release block" : "Cancel & simulate full refund"}</button>}
-      </div>
-      <p className="bw-muted">Enter an action reason to cancel or release. Admin actions are recorded in the activity log.</p>
-      {error && <p role="alert" className="bw-error">{error}</p>}
-    </Modal>}
-  </Shell>;
+            <article className="bw-card bw-stat-card bw-stat--ink">
+              <div className="bw-stat-head">
+                <p>Session occupancy</p>
+                <span className="bw-stat-icon" aria-hidden="true">
+                  <Percent size={16} />
+                </span>
+              </div>
+              <strong>{occupancy}%</strong>
+              <small className="bw-stat-sub">
+                {active.length} of {possibleSlots} possible slots
+              </small>
+            </article>
+
+            <article className="bw-card bw-stat-card bw-stat--amber">
+              <div className="bw-stat-head">
+                <p>Refunds</p>
+                <span className="bw-stat-icon" aria-hidden="true">
+                  <RotateCcw size={16} />
+                </span>
+              </div>
+              <strong>{money(totalRefunds)}</strong>
+              <small className="bw-stat-sub">
+                {refundedCount} refunded booking{refundedCount === 1 ? "" : "s"}
+              </small>
+            </article>
+          </div>
+          <AdminCharts confirmed={active} paid={paid} from={from} to={to} room={room} />
+        </>
+      )}
+
+      {(tab === "Bookings" || tab === "Overview" || tab === "Calendar") && (
+        <article className="bw-card bw-register-card">
+          <div className="bw-card-head bw-register-head">
+            <div>
+              <h2>{tab === "Calendar" ? "Session calendar" : "Booking register"}</h2>
+              <p className="bw-muted">Chronological list of bookings and venue blocks</p>
+            </div>
+            <span className="admin-chart-badge">{filtered.length} shown</span>
+          </div>
+          <div className="bw-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date / session</th>
+                  <th>Room</th>
+                  <th>Holder</th>
+                  <th>Status</th>
+                  <th>Online</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...filtered]
+                  .sort((a, b) => sessionStartMs(a.date, a.session) - sessionStartMs(b.date, b.session))
+                  .map(b => {
+                    const roomInfo = getRoom(b.roomId);
+                    return (
+                      <tr key={b.id}>
+                        <td>
+                          <strong>{formatDateShort(b.date)}</strong>
+                          <small>{sessionLabel(b.session)}</small>
+                        </td>
+                        <td>
+                          <span className="bw-room-chip">
+                            <span className="bw-room-chip-dot" style={{ background: roomInfo.color }} aria-hidden="true" />
+                            {roomInfo.shortName}
+                          </span>
+                        </td>
+                        <td>
+                          <strong>{b.name || "—"}</strong>
+                          <small>{b.title || b.email || "Blocked"}</small>
+                        </td>
+                        <td>
+                          <StatusPill status={b.status} />
+                        </td>
+                        <td>
+                          <strong>{money(b.onlineTotal)}</strong>
+                          {b.backlineTotal > 0 && <small>+{money(b.backlineTotal)} venue</small>}
+                        </td>
+                        <td className="bw-table-action">
+                          <button className="bw-view-btn" onClick={() => setSelected(b)}>
+                            View
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+            {!filtered.length && <p className="bw-muted bw-empty-state">No sessions match these filters.</p>}
+          </div>
+        </article>
+      )}
+
+      {tab === "Calendar" && (
+        <form
+          className="bw-card bw-block-form"
+          onSubmit={e => {
+            e.preventDefault();
+            try {
+              if (!reason.trim()) throw new Error("A reason is required for admin blocks.");
+              const conflict = state.bookings.find(
+                b =>
+                  b.roomId === blockRoom &&
+                  b.date === blockDate &&
+                  b.session === blockSession &&
+                  b.status !== "cancelled" &&
+                  b.status !== "expired",
+              );
+              if (conflict) throw new Error("That session already has a booking or block.");
+              const booking: Booking = {
+                id: createBlockId(),
+                roomId: blockRoom,
+                date: blockDate,
+                session: blockSession,
+                startAt: new Date(sessionStartMs(blockDate, blockSession)).toISOString(),
+                endAt: new Date(sessionEndMs(blockDate, blockSession)).toISOString(),
+                name: "Venue block",
+                email: "",
+                phone: "",
+                title: reason.trim(),
+                organisation: "",
+                backline: [],
+                lighting: false,
+                onlineTotal: 0,
+                backlineTotal: 0,
+                currency: "AUD",
+                status: "blocked",
+                paymentStatus: "unpaid",
+                refund: 0,
+                notes: reason.trim(),
+                createdAt: new Date().toISOString(),
+                source: "admin",
+              };
+              book(booking);
+              setReason("");
+              setError("");
+            } catch (err) {
+              setError((err as Error).message);
+            }
+          }}
+        >
+          <div className="bw-card-head">
+            <div>
+              <h2>Block a session</h2>
+              <p className="bw-muted">Create an admin block for maintenance, private use, or an out-of-hours override record.</p>
+            </div>
+            <span className="bw-stat-icon" aria-hidden="true">
+              <Ban size={16} />
+            </span>
+          </div>
+          <div className="bw-toolbar">
+            <label>
+              Date
+              <input required type="date" value={blockDate} onChange={e => setBlockDate(e.target.value)} />
+            </label>
+            <label>
+              Room
+              <select value={blockRoom} onChange={e => setBlockRoom(e.target.value as RoomId)}>
+                {ROOMS.map(r => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Session
+              <select value={blockSession} onChange={e => setBlockSession(e.target.value as SessionId)}>
+                {SESSIONS.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Reason
+              <input required value={reason} onChange={e => setReason(e.target.value)} placeholder="Maintenance, private event..." />
+            </label>
+          </div>
+          <button className="bw-primary" type="submit">
+            Create block
+          </button>
+          {error && (
+            <p role="alert" className="bw-error">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+
+      {tab === "Customers" && (
+        <div className="bw-bookings">
+          {uniqueCustomers.map(email => {
+            const customer = filtered.filter(b => b.email === email);
+            const displayName = customer[0].name || "Unknown";
+            const customerNet = customer.reduce((s, b) => s + b.onlineTotal - b.refund, 0);
+            const initials = displayName
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map(p => p[0]?.toUpperCase())
+              .join("");
+
+            return (
+              <article className="bw-card bw-customer-card" key={email}>
+                <div className="bw-customer-head">
+                  <span className="bw-customer-avatar" aria-hidden="true">
+                    {initials || <Users size={16} />}
+                  </span>
+                  <div>
+                    <h2>{displayName}</h2>
+                    <p className="bw-muted">{email}</p>
+                  </div>
+                </div>
+                <div className="bw-customer-meta">
+                  <span>{customer[0].phone || "No phone on file"}</span>
+                  <strong>
+                    {customer.length} booking{customer.length === 1 ? "" : "s"} · {money(customerNet)} net
+                  </strong>
+                </div>
+              </article>
+            );
+          })}
+          {!uniqueCustomers.length && (
+            <div className="bw-card">
+              <p className="bw-muted">No customers in this period.</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "Rules" && (
+        <div className="bw-rules-grid">
+          <article className="bw-card">
+            <div className="bw-card-head">
+              <h2>Sessions & window</h2>
+              <span className="bw-stat-icon" aria-hidden="true">
+                <Clock3 size={16} />
+              </span>
+            </div>
+            <ul className="bw-rule-list">
+              <li>
+                <strong>Timezone & currency:</strong> Australia/Melbourne · AUD (full upfront via Stripe Connect in production).
+              </li>
+              <li>
+                <strong>Daily sessions:</strong> 10:00–16:30 and 17:00–23:30 (6.5 hours). 16:30–17:00 changeover is not bookable.
+              </li>
+              <li>
+                <strong>Booking window:</strong> Minimum 1 hour notice, maximum 28 days ahead.
+              </li>
+            </ul>
+          </article>
+
+          <article className="bw-card">
+            <div className="bw-card-head">
+              <h2>Room pricing & add-ons</h2>
+              <span className="bw-stat-icon" aria-hidden="true">
+                <DollarSign size={16} />
+              </span>
+            </div>
+            <ul className="bw-rule-list">
+              <li>
+                <strong>Weekday day rate:</strong> Monday–Friday day session $70 for any room.
+              </li>
+              <li>
+                <strong>Standard sessions:</strong> Purple $75 · Aqua $80 · Pink $80 · Blue $80 · Green $85.
+              </li>
+              <li>
+                <strong>Online add-on:</strong> Stage Lighting (Green Room only) $15 online, max 1.
+              </li>
+            </ul>
+          </article>
+
+          <article className="bw-card">
+            <div className="bw-card-head">
+              <h2>Backline hire (venue)</h2>
+              <span className="bw-stat-icon" aria-hidden="true">
+                <BookOpen size={16} />
+              </span>
+            </div>
+            <ul className="bw-rule-list">
+              <li>
+                <strong>Drums:</strong> Full Drum Kit $40 · Drums Only $25 · Cymbals $15.
+              </li>
+              <li>
+                <strong>Amps & keys:</strong> Guitar Amp $25 · Bass Amp $25 · Electric Piano $25.
+              </li>
+              <li>
+                <strong>Settlement:</strong> Payable separately at the venue on arrival.
+              </li>
+            </ul>
+          </article>
+
+          <article className="bw-card">
+            <div className="bw-card-head">
+              <h2>Lock-in & cancellation policy</h2>
+              <span className="bw-stat-icon" aria-hidden="true">
+                <ShieldCheck size={16} />
+              </span>
+            </div>
+            <ul className="bw-rule-list">
+              <li>
+                <strong>Lock-in:</strong> Strict, 48 hours before session start. No self-service changes/cancellations after lock-in.
+              </li>
+              <li>
+                <strong>Policy:</strong> {POLICY_SUMMARY}
+              </li>
+              <li className="bw-muted">Rules are shown for review in this frontend demo. Configuration editing will connect to the venue API.</li>
+            </ul>
+          </article>
+        </div>
+      )}
+
+      {tab === "Activity" && (
+        <article className="bw-card">
+          <div className="bw-card-head">
+            <div>
+              <h2>Activity log</h2>
+              <p className="bw-muted">Recent booking, block, and admin actions</p>
+            </div>
+            <span className="bw-stat-icon" aria-hidden="true">
+              <Activity size={16} />
+            </span>
+          </div>
+          <div className="bw-audit">
+            {state.audit.map((entry, i) => (
+              <p key={i} className="bw-audit-row">
+                <span className="bw-audit-dot" aria-hidden="true" />
+                <span>{entry}</span>
+              </p>
+            ))}
+          </div>
+        </article>
+      )}
+
+      {selected && (
+        <Modal title={selected.id} close={() => setSelected(null)}>
+          <div className="bw-card-head" style={{ marginBottom: 12 }}>
+            <p className="bw-eyebrow">{getRoom(selected.roomId).name}</p>
+            <StatusPill status={selected.status} />
+          </div>
+          <Summary value={selected} />
+          <p>
+            <strong>Holder:</strong> {selected.name || "—"} · {selected.email || "—"} · {selected.phone || "—"}
+          </p>
+          {selected.title && (
+            <p>
+              <strong>Title:</strong> {selected.title}
+            </p>
+          )}
+          {selected.organisation && (
+            <p>
+              <strong>Organisation:</strong> {selected.organisation}
+            </p>
+          )}
+          <p>
+            <strong>Backline:</strong> {selected.backline.length ? backlineNames(selected.backline).join(", ") : "None"}{" "}
+            {selected.backline.length ? `(${money(selected.backlineTotal)} payable separately)` : ""}
+          </p>
+          <p>
+            <strong>Created:</strong> {new Date(selected.createdAt).toLocaleString("en-AU", { timeZone: TIMEZONE })}
+          </p>
+          {selected.cancelledAt && (
+            <p>
+              <strong>Cancelled:</strong> {new Date(selected.cancelledAt).toLocaleString("en-AU", { timeZone: TIMEZONE })}
+            </p>
+          )}
+          <label>
+            Admin notes / action reason
+            <textarea value={selected.notes} onChange={e => setSelected({ ...selected, notes: e.target.value })} />
+          </label>
+          <div className="bw-actions">
+            <button
+              onClick={() => {
+                updateBooking(selected);
+                setSelected(null);
+              }}
+            >
+              Save notes
+            </button>
+            {selected.status !== "cancelled" && (
+              <button
+                className="bw-danger"
+                disabled={!selected.notes.trim()}
+                onClick={() => {
+                  try {
+                    const refund = selected.status === "blocked" ? 0 : selected.onlineTotal;
+                    updateBooking({
+                      ...selected,
+                      status: "cancelled",
+                      paymentStatus: refund > 0 ? "refunded" : selected.paymentStatus,
+                      refund,
+                      cancelledAt: new Date().toISOString(),
+                    });
+                    setSelected(null);
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              >
+                {selected.status === "blocked" ? "Release block" : "Cancel & simulate full refund"}
+              </button>
+            )}
+          </div>
+          <p className="bw-muted">Enter an action reason to cancel or release. Admin actions are recorded in the activity log.</p>
+          {error && (
+            <p role="alert" className="bw-error">
+              {error}
+            </p>
+          )}
+        </Modal>
+      )}
+    </Shell>
+  );
 }

@@ -345,3 +345,84 @@
 @media (prefers-reduced-motion:reduce){
   .bw-slot,.bw-selection,.bw-toggle-track,.bw-toggle-thumb,.bw-month button,.bw-room{transition:none!important;animation:none!important}
 }
+
+
+/* ------------------------------------------------------------------
+   Admin workspace polish
+------------------------------------------------------------------- */
+.bw-admin-nav-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin:20px 0 16px}
+.bw-admin-nav-row .bw-tabs{margin:0}
+.bw-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:7px;border-radius:999px;background:rgba(35,31,32,.1);font-size:11px;font-weight:700;line-height:1}
+.bw-tabs button[aria-pressed="true"] .bw-tab-count{background:rgba(255,255,255,.22);color:#fff}
+
+.bw-presets{display:inline-flex;flex-wrap:wrap;gap:6px;padding:4px;border:1px solid var(--bw-line);border-radius:999px;background:#fff}
+.bw-presets button{padding:7px 13px!important;border:0!important;border-radius:999px!important;background:transparent;color:var(--bw-muted);font-size:12px;font-weight:600;transition:background .15s ease,color .15s ease}
+.bw-presets button:hover{background:var(--bw-sage);color:var(--bw-ink)}
+.bw-presets button.is-active{background:var(--bw-cyan-soft);color:var(--bw-cyan-deep)}
+
+.bw-admin-filter-card{padding:16px 20px;border-radius:14px;margin:0 0 18px}
+.bw-admin-toolbar{margin:0!important;display:grid;grid-template-columns:repeat(3,minmax(140px,1fr)) minmax(220px,1.5fr);gap:14px;align-items:end}
+.bw-admin-toolbar label{margin-bottom:0}
+.bw-search-wrap{position:relative;display:flex;align-items:center}
+.bw-search-wrap>svg{position:absolute;left:12px;color:var(--bw-muted);pointer-events:none}
+.bw-search-wrap input{width:100%;padding-left:36px!important;padding-right:34px!important}
+.bw-search-clear{position:absolute;right:6px;display:grid;place-items:center;width:28px;height:28px;padding:0!important;border:0!important;border-radius:50%!important;background:transparent!important;color:var(--bw-muted)}
+.bw-search-clear:hover{background:var(--bw-sage)!important;color:var(--bw-ink)}
+.bw-filter-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--bw-line)}
+.bw-reset-link{padding:0!important;border:0!important;background:transparent!important;color:var(--bw-cyan-deep);font-size:12.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* KPI stat cards */
+.bw-stats{gap:16px;margin:18px 0}
+.bw-stat-card{position:relative;overflow:hidden;padding:20px;border-radius:14px;margin:0;border-top:3px solid var(--bw-line);box-shadow:0 2px 10px rgba(17,32,34,.03);transition:transform .16s ease,box-shadow .16s ease}
+.bw-stat-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(17,32,34,.07)}
+.bw-stat--cyan{border-top-color:#00b3c6}
+.bw-stat--teal{border-top-color:#41726e}
+.bw-stat--ink{border-top-color:#231f20}
+.bw-stat--amber{border-top-color:#d48a29}
+.bw-stat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.bw-stat-head p{margin:0!important;font-size:12px!important;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--bw-muted)!important}
+.bw-stat-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--bw-sage);color:var(--bw-cyan-deep);flex-shrink:0}
+.bw-stat-card strong{display:block;font-size:30px!important;font-weight:700;letter-spacing:-.02em;line-height:1.1;color:var(--bw-ink)}
+.bw-stat-sub{display:block;margin-top:8px;font-size:12px;color:var(--bw-muted);line-height:1.4}
+
+/* Register table */
+.bw-register-card{border-radius:14px;padding:22px}
+.bw-register-head{margin-bottom:16px}
+.bw-register-head h2{margin:0 0 4px}
+.bw-register-head p{margin:0}
+.bw-table tbody tr{transition:background .12s ease}
+.bw-table tbody tr:hover{background:#f7fafb}
+.bw-table th{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--bw-muted);border-bottom-width:2px}
+.bw-room-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:999px;background:var(--bw-paper);border:1px solid var(--bw-line);font-size:12.5px;font-weight:600}
+.bw-room-chip-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.bw-table-action{text-align:right}
+.bw-view-btn{padding:7px 14px!important;border-radius:999px!important;font-size:12.5px;font-weight:600;border-color:var(--bw-line)!important;background:#fff!important}
+.bw-view-btn:hover{border-color:var(--bw-cyan)!important;background:var(--bw-cyan-soft)!important;color:var(--bw-cyan-deep)}
+.bw-empty-state{padding:24px 0;text-align:center}
+
+/* Customers, Rules & Activity */
+.bw-customer-card{border-radius:14px;margin:0;display:grid;gap:14px}
+.bw-customer-head{display:flex;align-items:center;gap:12px}
+.bw-customer-head h2{margin:0 0 2px;font-size:18px}
+.bw-customer-head p{margin:0}
+.bw-customer-avatar{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--bw-sage);border:1px solid var(--bw-cyan-line);color:var(--bw-cyan-deep);font-size:13px;font-weight:700;flex-shrink:0}
+.bw-customer-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding-top:12px;border-top:1px solid var(--bw-line);font-size:13px;color:var(--bw-muted)}
+.bw-customer-meta strong{color:var(--bw-ink)}
+
+.bw-rules-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}
+.bw-rules-grid .bw-card{margin:0;border-radius:14px}
+.bw-rules-grid h2{margin:0;font-size:18px}
+.bw-rule-list{margin:14px 0 0;padding-left:18px;display:grid;gap:10px;font-size:14px;line-height:1.55;color:#344042}
+
+.bw-audit-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0!important}
+.bw-audit-dot{width:7px;height:7px;margin-top:6px;border-radius:50%;background:var(--bw-cyan);flex-shrink:0}
+
+@media (max-width: 960px){
+  .bw-admin-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bw-rules-grid{grid-template-columns:1fr}
+}
+@media (max-width: 640px){
+  .bw-admin-toolbar{grid-template-columns:1fr}
+  .bw-presets{width:100%;justify-content:space-between}
+  .bw-presets button{flex:1;padding:7px 8px!important}
+}

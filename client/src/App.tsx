@@ -164,10 +164,19 @@ function AppShell() {
               path="/footer"
               element={
                 <FuzzyCritterFooter
-                  config={footerConfig}
+                  wordmark={footerConfig.wordmark}
+                  name={footerConfig.name}
+                  tagline={footerConfig.tagline}
+                  dropLabel={footerConfig.dropLabel}
+                  critters={footerConfig.critters}
+                  gravity={footerConfig.gravity}
+                  bounce={footerConfig.bounce}
+                  wind={footerConfig.wind}
+                  density={footerConfig.density}
+                  sound={footerConfig.sound}
+                  curve={footerConfig.curve}
+                  idleHops={footerConfig.idleHops}
                   autoDrop
-                  variant="preview"
-                  className="fc-footer--standalone"
                 />
               }
             />
@@ -175,7 +184,22 @@ function AppShell() {
           </Routes>
           {!standalone && <Contact onBook={() => openBooking()} />}
         </main>
-        {!standalone && <FuzzyCritterFooter config={footerConfig} />}
+        {!standalone && (
+          <FuzzyCritterFooter
+            wordmark={footerConfig.wordmark}
+            name={footerConfig.name}
+            tagline={footerConfig.tagline}
+            dropLabel={footerConfig.dropLabel}
+            critters={footerConfig.critters}
+            gravity={footerConfig.gravity}
+            bounce={footerConfig.bounce}
+            wind={footerConfig.wind}
+            density={footerConfig.density}
+            sound={footerConfig.sound}
+            curve={footerConfig.curve}
+            idleHops={footerConfig.idleHops}
+          />
+        )}
       </div>
 
       <div className="welcome-region" role="status">{ready && (location.pathname === "/" || standaloneAdmin) && welcome && <div className="welcome-toast">Welcome back, {welcome}!</div>}</div>

@@ -6,6 +6,7 @@ type AuthUser = {
   id: string | number;
   name: string;
   email: string;
+  role?: "admin" | "customer";
 };
 
 type AuthCredentials = {
@@ -18,7 +19,7 @@ export class AuthError extends Error {}
 
 const API_BASE = (import.meta.env.VITE_API_URL?.trim() || "/api").replace(/\/+$/, "");
 const listeners = new Set<() => void>();
-let currentUser: AuthUser | null = null;
+let currentUser: AuthUser | null | undefined;
 let sessionVersion = 0;
 let hasRequestedSession = false;
 
@@ -81,7 +82,9 @@ function subscribe(listener: () => void) {
       .then((user) => {
         if (version === sessionVersion) setUser(user);
       })
-      .catch(() => { hasRequestedSession = false; });
+      .catch(() => {
+        if (version === sessionVersion) setUser(null);
+      });
   }
   return () => { listeners.delete(listener); };
 }
@@ -90,7 +93,11 @@ function getUser() {
   return currentUser;
 }
 
+export function useAccountUser() {
+  return useSyncExternalStore(subscribe, getUser, getUser);
+}
+
 export function useAuthSession() {
-  const user = useSyncExternalStore(subscribe, getUser, getUser);
+  const user = useAccountUser();
   return user ? { user } : null;
 }

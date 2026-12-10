@@ -27,6 +27,12 @@ The backend stores accounts in SQLite at `.data/accounts.sqlite` by default. Set
 
 For production, serve `dist` over HTTPS, send page URLs such as `/account` to `index.html`, and proxy `/api/auth/*` to the Node server started with `npm run start:api`. Set `NODE_ENV=production` to enable secure cookies, and keep the SQLite file on a persistent volume. The API binds to `127.0.0.1:3000` by default. Set `AUTH_PORT` to change the port. A static-only deployment needs a separately hosted API with these endpoints.
 
+### Admin dashboard
+
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `client/.env.local`, then run `npm run admin:create` from `client`. Use a dedicated email that has not registered through the customer form and a password of at least 12 characters. Use the same `AUTH_DB_PATH` as the account server if you configured a custom path. The command stores the password as a hash. Remove the two provisioning variables after creation.
+
+Sign in at `/account` with that email and password to open `/admin`. The account server supplies the role. Dashboard booking records and edits still use the browser's demo data.
+
 ### Google sign-in
 
 Create a Web application OAuth client in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Register `http://localhost:5173/api/auth/google/callback` as an authorized redirect URI for local development. Open the site at the same hostname and port. Copy the three `GOOGLE_` settings from `.env.example` into `.env.local`, enter your client ID and secret, and restart the server.
