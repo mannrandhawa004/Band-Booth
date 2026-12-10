@@ -2,7 +2,7 @@ import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CONTACT_EMAIL, SOCIALS } from "../data";
 import { asset } from "../utils/asset";
-import { Brand, Reveal } from "./shared";
+import { Brand, FacebookIcon, InstagramIcon, Reveal } from "./shared";
 
 export function Contact({ onBook }: { onBook: () => void }) {
   return (
@@ -50,9 +50,11 @@ export function Footer() {
           <div className="footer-address">
             <h2>Come find us.</h2>
             <address>
-              36 Hutton Street
-              <br />
-              Dandenong, VIC 3175
+              <a href={SOCIALS.google} target="_blank" rel="noreferrer">
+                36 Hutton Street
+                <br />
+                Dandenong, VIC 3175
+              </a>
             </address>
             <a
               href={SOCIALS.google}
@@ -70,11 +72,25 @@ export function Footer() {
               {CONTACT_EMAIL}
             </a>
             <div className="footer-socials">
-              <a href={SOCIALS.instagram} target="_blank" rel="noreferrer">
-                Instagram <ArrowUpRight size={13} />
+              <a
+                href={SOCIALS.instagram}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="The Band Booth on Instagram"
+                title="Instagram"
+                className="social-icon-link"
+              >
+                <InstagramIcon size={17} />
               </a>
-              <a href={SOCIALS.facebook} target="_blank" rel="noreferrer">
-                Facebook <ArrowUpRight size={13} />
+              <a
+                href={SOCIALS.facebook}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="The Band Booth on Facebook"
+                title="Facebook"
+                className="social-icon-link"
+              >
+                <FacebookIcon size={17} />
               </a>
             </div>
           </div>
@@ -84,12 +100,11 @@ export function Footer() {
           <Link to="/rooms">Rooms</Link>
           <Link to="/rooms#room-tour">Room tours</Link>
           <Link to="/studio">Studio</Link>
-          <Link to="/pricing">Rates &amp; gear</Link>
-          <Link to="/services-4">PA hire / storage</Link>
-          <Link to="/services-4-1">Bands for Hire</Link>
-          <Link to="/about-3">About</Link>
-          <Link to="/contact-3">Contact us</Link>
-          <Link to="/pricing#faq">FAQ</Link>
+          <Link to="/book">Book a session</Link>
+          <Link to="/hire">PA hire / storage</Link>
+          <Link to="/bands-for-hire">Bands for Hire</Link>
+          <Link to="/about">About</Link>
+          <Link to="/contact">Contact us</Link>
         </nav>
         <div className="footer-bottom">
           <p>&copy; {new Date().getFullYear()} The Band Booth.</p>

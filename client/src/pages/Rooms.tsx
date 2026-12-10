@@ -1,18 +1,30 @@
-import { useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight, Clock3, Expand, Mic2, Music2, Speaker } from "lucide-react";
-import { DAY_RATE, GALLERY, ROOMS, ROOM_VIDEOS } from "../data";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowUpRight, Clock3, Mic2, Music2, Speaker } from "lucide-react";
+import { DAY_RATE, ROOMS, ROOM_VIDEOS } from "../data";
 import "./Rooms.css";
 
-export default function RoomsPage({ onBook, onPhoto }: {
+export default function RoomsPage({ onBook }: {
   onBook: (roomId?: string) => void;
-  onPhoto: (index: number) => void;
 }) {
-  const [selected, setSelected] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const roomParam = searchParams.get("room");
+  const initialIndex = Math.max(0, ROOMS.findIndex(item => item.id === roomParam));
+  const [selected, setSelected] = useState(initialIndex);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const room = ROOMS[selected];
   const tour = ROOM_VIDEOS.find(video => video.id === room.id);
-  const photoIndex = GALLERY.findIndex(photo => photo.src === room.image);
+
+  useEffect(() => {
+    if (!roomParam) return;
+    const matchIndex = ROOMS.findIndex(item => item.id === roomParam);
+    if (matchIndex >= 0) setSelected(matchIndex);
+  }, [roomParam]);
+
+  function selectRoom(index: number) {
+    setSelected(index);
+    setSearchParams({ room: ROOMS[index].id }, { replace: true, state: { keepScroll: true } });
+  }
 
   function selectWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next = index;
@@ -22,7 +34,7 @@ export default function RoomsPage({ onBook, onPhoto }: {
     else if (event.key === "End") next = ROOMS.length - 1;
     else return;
     event.preventDefault();
-    setSelected(next);
+    selectRoom(next);
     tabs.current[next]?.focus();
   }
 
@@ -47,7 +59,7 @@ export default function RoomsPage({ onBook, onPhoto }: {
             type="button" role="tab" id={"rooms-choice-" + item.id}
             aria-selected={selected === index} aria-controls="rooms-detail"
             tabIndex={selected === index ? 0 : -1}
-            onClick={() => setSelected(index)} onKeyDown={event => selectWithKeyboard(event, index)}
+            onClick={() => selectRoom(index)} onKeyDown={event => selectWithKeyboard(event, index)}
           >
             {item.image && <img src={item.image} alt="" loading="lazy" />}
             <span><i style={{ background: item.color }} aria-hidden="true" />{item.name.replace(" Room", "")}</span>
@@ -58,7 +70,7 @@ export default function RoomsPage({ onBook, onPhoto }: {
       <div className="rooms-detail" id="rooms-detail" role="tabpanel" aria-labelledby={"rooms-choice-" + room.id} tabIndex={0}>
         <div className="rooms-main-photo">
           {room.image && <img key={room.id} src={room.image} alt={"Inside the " + room.name + " rehearsal space"} />}
-          <div className="rooms-photo-caption"><span>{room.character}</span>{photoIndex >= 0 && <button type="button" onClick={() => onPhoto(photoIndex)} aria-label={"Expand photo of " + room.name}><Expand size={18} /> View photo</button>}</div>
+          <div className="rooms-photo-caption"><span>{room.character}</span></div>
         </div>
         <div className="rooms-booking-card">
           <p className="section-label">YOUR REHEARSAL SPACE</p>
@@ -72,7 +84,7 @@ export default function RoomsPage({ onBook, onPhoto }: {
           <div className="rooms-time-options"><span><b>Day</b>10:00 am – 4:30 pm</span><span><b>Evening</b>5:00 pm – 11:30 pm</span></div>
           {room.id === "green" && <p className="rooms-lighting">Stage lighting available · +$15 per session</p>}
           <button className="button button-coral rooms-book-button" onClick={() => onBook(room.id)}>Book {room.name} <ArrowUpRight size={20} /></button>
-          <Link className="rooms-rates-link" to="/pricing">View pricing &amp; equipment hire <ArrowUpRight size={15} /></Link>
+          <Link className="rooms-rates-link" to="/book">Check live availability <ArrowUpRight size={15} /></Link>
         </div>
         {tour && (
           <section className="rooms-tour" id="room-tour" aria-labelledby="room-tour-title">

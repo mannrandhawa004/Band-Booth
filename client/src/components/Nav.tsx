@@ -9,11 +9,10 @@ import { Brand } from "./shared";
 const links = [
   { label: "Rooms", to: "/rooms" },
   { label: "Studio", to: "/studio" },
-  { label: "Rates", to: "/pricing" },
-  { label: "Hire", to: "/services-4" },
-  { label: "Bands for Hire", to: "/services-4-1" },
-  { label: "About", to: "/about-3" },
-  { label: "Contact", to: "/contact-3" },
+  { label: "Hire", to: "/hire" },
+  { label: "Bands for Hire", to: "/bands-for-hire" },
+  { label: "About", to: "/about" },
+  { label: "Contact", to: "/contact" },
 ];
 
 export default function Nav({ onBook }: { onBook: () => void }) {
@@ -123,38 +122,42 @@ export default function Nav({ onBook }: { onBook: () => void }) {
             transition={{ duration: 0.25 }}
           >
             <div className="page-width mobile-nav-inner">
-              {links.map((link, index) => (
+              {links.map((link) => (
                 <Link
                   key={link.to}
                   to={link.to}
                   onClick={() => setOpen(false)}
                   aria-current={pathname === link.to ? "page" : undefined}
                 >
-                  <span className="mobile-link-index">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
                   {link.label}
-                  <ArrowUpRight size={21} />
+                  <ArrowUpRight size={17} aria-hidden="true" />
                 </Link>
               ))}
-              <Link
-                to="/account"
-                onClick={() => setOpen(false)}
-                aria-current={pathname === "/account" ? "page" : undefined}
-              >
-                <span className="mobile-link-index">
-                  {String(links.length + 1).padStart(2, "0")}
-                </span>
-                {session ? "Your account" : "Sign in"}
-                <ArrowUpRight size={21} />
-              </Link>
-              <a href="#contact" onClick={() => setOpen(false)}>
-                <span className="mobile-link-index">
-                  {String(links.length + 2).padStart(2, "0")}
-                </span>
-                Find us
-                <ArrowUpRight size={21} />
-              </a>
+              {session ? (
+                <button
+                  type="button"
+                  className="mobile-nav-btn"
+                  onClick={() => {
+                    setOpen(false);
+                    setProfileOpen(true);
+                  }}
+                >
+                  Profile
+                  <User size={17} aria-hidden="true" />
+                </button>
+              ) : (
+                <Link
+                  to="/account"
+                  onClick={() => setOpen(false)}
+                  aria-current={pathname === "/account" ? "page" : undefined}
+                >
+                  {accountLabel}
+                  <User size={17} aria-hidden="true" />
+                </Link>
+              )}
+              <button type="button" className="button button-coral mobile-nav-book" onClick={book}>
+                Book a room <ArrowUpRight size={18} aria-hidden="true" />
+              </button>
             </div>
           </motion.nav>
         )}
