@@ -131,8 +131,8 @@ export default function Rooms({
               Find your room.
             </h2>
           </div>
-          <Link to="/pricing" className="text-link">
-            Compare the rates <ArrowUpRight size={17} />
+          <Link to="/book" className="text-link">
+            Check live availability <ArrowUpRight size={17} />
           </Link>
         </Reveal>
 
@@ -227,8 +227,8 @@ export default function Rooms({
         </div>
         <div className="rooms-bottom">
           <p>Air-conditioned. High-end PA. Room to be yourself.</p>
-          <Link to="/pricing" className="text-link">
-            Explore equipment hire <ArrowUpRight size={16} />
+          <Link to="/hire" className="text-link">
+            Explore PA &amp; gear hire <ArrowUpRight size={16} />
           </Link>
         </div>
       </div>

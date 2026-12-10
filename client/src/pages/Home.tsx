@@ -8,9 +8,9 @@ import { Reveal, SectionLabel } from "../components/shared";
 
 const EXPLORE = [
   { label: "ROOM TOURS", title: "See every room.", to: "/rooms#room-tour" },
-  { label: "PA HIRE / STORAGE", title: "Gear on demand.", to: "/services-4" },
-  { label: "ABOUT", title: "Meet the team.", to: "/about-3" },
-  { label: "CONTACT US", title: "Say hello.", to: "/contact-3" },
+  { label: "PA HIRE / STORAGE", title: "Gear on demand.", to: "/hire" },
+  { label: "ABOUT", title: "Meet the team.", to: "/about" },
+  { label: "CONTACT US", title: "Say hello.", to: "/contact" },
 ];
 
 export default function Home({

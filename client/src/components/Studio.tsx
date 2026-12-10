@@ -131,10 +131,9 @@ export function Gallery({
             className="gallery-arc"
             items={HOME_GALLERY_PHOTOS}
             onSelect={onPhoto}
-            pinOnScroll
-            curve={0.75}
-            split={0.3}
-            parallax={0.7}
+            curve={0.45}
+            split={0.2}
+            parallax={0.6}
             ratio={1.6}
             accent="#231f20"
             ink="#5d686b"

@@ -1,6 +1,9 @@
 "use client"
 import * as React from "react"
 import * as THREE from "three"
+import { Link } from "react-router-dom"
+import { Mail, MapPin, Phone } from "lucide-react"
+import { FacebookIcon, InstagramIcon } from "../components/shared"
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js"
 import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js"
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js"
@@ -78,6 +81,11 @@ const CSS =
   ".fcf-legal .fcf-link:hover{color:var(--color-foreground)}" +
   ".fcf-again{margin:0;padding:0;border:0;background:none;font:inherit;line-height:inherit;color:var(--color-foreground);cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--color-border);transition:text-decoration-color .2s ease}" +
   ".fcf-again:hover{text-decoration-color:currentColor}" +
+  ".fcf-socials{position:relative;z-index:3;display:flex;align-items:center;gap:10px;margin-top:18px}" +
+  ".fcf-social-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:999px;border:1px solid var(--color-border);background:var(--color-background);color:var(--color-foreground);transition:border-color .2s ease,color .2s ease,transform .2s ease}" +
+  ".fcf-social-btn:hover{border-color:var(--color-foreground);transform:translateY(-1px)}" +
+  ".fcf-social-btn:focus-visible{outline:2px solid var(--color-primary);outline-offset:3px}" +
+  ".fcf-link-icon{display:inline-flex;align-items:center;gap:7px}" +
   ".fcf-word{position:relative;z-index:1;display:block;left:50%;width:max-content;margin:clamp(48px,7vw,110px) 0 0;padding:0 .065em .05em 0;transform:translateX(-50%);font-size:22vw;font-weight:400;letter-spacing:-.065em;line-height:.82;white-space:nowrap;color:var(--color-foreground);user-select:none;-webkit-user-select:none}" +
   ".fcf-ch{display:inline-block;transform-origin:50% 0}" +
   ".fcf-stage{position:absolute;left:0;right:0;top:0;bottom:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .4s ease}" +
@@ -97,11 +105,39 @@ const CSS =
   ".fcf-compact .fcf-word{margin:clamp(96px,12vw,168px) 0 0}" +
   "@media (prefers-reduced-motion:reduce){.fcf-stage,.fcf-link,.fcf-again{transition:none}}"
 const DEFAULT_COLUMNS: FooterColumn[] = [
-  { title: "Rooms", links: [{ label: "Aqua Room", href: "https://www.thebandbooth.com.au/rehearsals" }, { label: "Pink Room", href: "https://www.thebandbooth.com.au/rehearsals" }, { label: "Blue Room", href: "https://www.thebandbooth.com.au/rehearsals" }, { label: "Purple Room", href: "https://www.thebandbooth.com.au/rehearsals" }] },
-  { title: "Book", links: [{ label: "Check availability", href: "https://thebandbooth.skedda.com/booking" }, { label: "Prices", href: "https://www.thebandbooth.com.au/home" }, { label: "Backline hire", href: "https://www.thebandbooth.com.au/rehearsals" }, { label: "Recording studio", href: "https://www.thebandbooth.com.au/home" }] },
-  { title: "Visit", links: [{ label: "36 Hutton St, Dandenong", href: "https://maps.google.com/?cid=15114674549683490092" }, { label: "0489 289 109", href: "tel:0489289109" }, { label: "thebandboothcreative@gmail.com", href: "mailto:thebandboothcreative@gmail.com" }, { label: "Instagram", href: "https://www.instagram.com/thebandbooth/" }] },
+  {
+    title: "Rooms",
+    links: [
+      { label: "Aqua Room", href: "/rooms?room=aqua" },
+      { label: "Pink Room", href: "/rooms?room=pink" },
+      { label: "Blue Room", href: "/rooms?room=blue" },
+      { label: "Purple Room", href: "/rooms?room=purple" },
+      { label: "Green Room", href: "/rooms?room=green" },
+    ],
+  },
+  {
+    title: "Studio & Hire",
+    links: [
+      { label: "Check availability", href: "/book" },
+      { label: "Studio & gallery", href: "/studio" },
+      { label: "PA hire & storage", href: "/hire" },
+      { label: "Bands for Hire", href: "/bands-for-hire" },
+    ],
+  },
+  {
+    title: "Visit",
+    links: [
+      { label: "36 Hutton St, Dandenong", href: "https://maps.google.com/?cid=15114674549683490092" },
+      { label: "0489 289 109", href: "tel:+61489289109" },
+      { label: "thebandboothcreative@gmail.com", href: "mailto:thebandboothcreative@gmail.com" },
+      { label: "Contact us", href: "/contact" },
+    ],
+  },
 ]
-const DEFAULT_LEGAL: FooterLink[] = [{ label: "Privacy", href: "#" }, { label: "Terms", href: "#" }, { label: "Cookies", href: "#" }]
+const DEFAULT_LEGAL: FooterLink[] = [
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+]
 /**
  * The Band Booth lineup, left to right — rehearsal gear in room colours:
  * guitar (Pink Room) · mic (Aqua Room) · thunder (Yellow Room) ·
@@ -1165,17 +1201,67 @@ export default function FuzzyCritterFooter({
             <div>
               <p className="fcf-name">{name}</p>
               <p className="fcf-tag">{tagline}</p>
+              <div className="fcf-socials" aria-label="Social media">
+                <a
+                  className="fcf-social-btn"
+                  href="https://www.instagram.com/thebandbooth/"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="The Band Booth on Instagram"
+                  title="Instagram"
+                >
+                  <InstagramIcon size={16} />
+                </a>
+                <a
+                  className="fcf-social-btn"
+                  href="https://www.facebook.com/TheBandBooth/"
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="The Band Booth on Facebook"
+                  title="Facebook"
+                >
+                  <FacebookIcon size={16} />
+                </a>
+              </div>
             </div>
             <nav className="fcf-cols" aria-label="Footer">
               {columns.map((col) => (
                 <div key={col.title}>
                   <p className="fcf-ct">{col.title}</p>
                   <ul className="fcf-list">
-                    {col.links.map((l) => (
-                      <li key={l.label}>
-                        <a className="fcf-link" href={l.href}>{l.label}</a>
-                      </li>
-                    ))}
+                    {col.links.map((l) => {
+                      const isInternal = l.href.startsWith("/");
+                      const isMap = l.href.includes("maps.google.com");
+                      const isTel = l.href.startsWith("tel:");
+                      const isMail = l.href.startsWith("mailto:");
+                      const icon = isMap ? (
+                        <MapPin size={14} aria-hidden="true" />
+                      ) : isTel ? (
+                        <Phone size={14} aria-hidden="true" />
+                      ) : isMail ? (
+                        <Mail size={14} aria-hidden="true" />
+                      ) : null;
+
+                      return (
+                        <li key={l.label}>
+                          {isInternal ? (
+                            <Link className="fcf-link" to={l.href}>
+                              {l.label}
+                            </Link>
+                          ) : (
+                            <a
+                              className={"fcf-link" + (icon ? " fcf-link-icon" : "")}
+                              href={l.href}
+                              target={isMap || l.href.startsWith("http") ? "_blank" : undefined}
+                              rel={isMap || l.href.startsWith("http") ? "noreferrer" : undefined}
+                            >
+                              {icon}
+                              <span>{l.label}</span>
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))}
@@ -1184,9 +1270,17 @@ export default function FuzzyCritterFooter({
           <div className="fcf-bottom">
             <span>{copyright}</span>
             <span className="fcf-legal">
-              {legal.map((l) => (
-                <a key={l.label} className="fcf-link" href={l.href}>{l.label}</a>
-              ))}
+              {legal.map((l) =>
+                l.href.startsWith("/") ? (
+                  <Link key={l.label} className="fcf-link" to={l.href}>
+                    {l.label}
+                  </Link>
+                ) : (
+                  <a key={l.label} className="fcf-link" href={l.href}>
+                    {l.label}
+                  </a>
+                )
+              )}
               {dropLabel ? (
                 <button type="button" className="fcf-again" onClick={() => dropRef.current()}>{dropLabel}</button>
               ) : null}

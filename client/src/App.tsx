@@ -21,7 +21,6 @@ import PhotoViewer from "./components/PhotoViewer";
 import Home from "./pages/Home";
 import RoomsPage from "./pages/Rooms";
 import StudioPage from "./pages/Studio";
-import PricingPage from "./pages/Pricing";
 import ServicesPage from "./pages/Services";
 import BandsForHirePage from "./pages/BandsForHire";
 import BandProfilePage from "./pages/BandProfile";
@@ -33,19 +32,20 @@ import AdminPage from "./pages/Admin";
 import NotFound from "./pages/NotFound";
 
 function ScrollToTop() {
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   useEffect(() => {
+    if ((state as { keepScroll?: boolean } | null)?.keepScroll) return;
     if (hash) {
       const id = decodeURIComponent(hash.slice(1));
       requestAnimationFrame(() => {
         const target = document.getElementById(id);
         if (target) target.scrollIntoView();
-        else window.scrollTo(0, 0);
+        else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       });
     } else {
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     }
-  }, [pathname, hash]);
+  }, [pathname, search, hash, state]);
   return null;
 }
 
@@ -134,7 +134,7 @@ function AppShell() {
             <Route
               path="/rooms"
               element={
-                <RoomsPage onBook={openBooking} onPhoto={setActivePhoto} />
+                <RoomsPage onBook={openBooking} />
               }
             />
             <Route
@@ -145,17 +145,17 @@ function AppShell() {
               path="/studio"
               element={<StudioPage onPhoto={setActivePhoto} />}
             />
-            <Route
-              path="/pricing"
-              element={<PricingPage onBook={openBooking} />}
-            />
-            <Route path="/services-4" element={<ServicesPage />} />
-            <Route path="/services-4-1" element={<BandsForHirePage />} />
+            <Route path="/hire" element={<ServicesPage />} />
+            <Route path="/services-4" element={<Navigate to="/hire" replace />} />
+            <Route path="/bands-for-hire" element={<BandsForHirePage />} />
+            <Route path="/services-4-1" element={<Navigate to="/bands-for-hire" replace />} />
             {BAND_PROFILES.map((band) => (
               <Route key={band.path} path={band.path} element={<BandProfilePage band={band} />} />
             ))}
-            <Route path="/about-3" element={<AboutPage />} />
-            <Route path="/contact-3" element={<ContactPage />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/about-3" element={<Navigate to="/about" replace />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/contact-3" element={<Navigate to="/contact" replace />} />
             <Route path="/account" element={<AuthPage />} />
             <Route path="/book" element={<BookingPage />} />
             <Route path="/account/bookings" element={<MyBookings />} />

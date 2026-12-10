@@ -1,9 +1,9 @@
 import type { FormEvent } from "react";
-import { ArrowUpRight, MapPin, Mail, Phone } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Clock3, Lock, MapPin, Mail, Music2, Phone, Speaker } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CONTACT_EMAIL, SOCIALS } from "../data";
 import { asset } from "../utils/asset";
-import { Reveal, SectionLabel } from "./shared";
+import { FacebookIcon, InstagramIcon, Reveal, SectionLabel } from "./shared";
 
 export function HomeUpdate() {
   return (
@@ -41,8 +41,8 @@ export function HomeUpdate() {
             </div>
           </dl>
           <p>Two sessions each day. Check live availability when you book.</p>
-          <Link to="/pricing" className="text-link">
-            Session times &amp; rates <ArrowUpRight size={15} />
+          <Link to="/book" className="text-link">
+            Session times &amp; availability <ArrowUpRight size={15} />
           </Link>
         </Reveal>
       </div>
@@ -95,6 +95,12 @@ export function Hire() {
 
         <div className="hire-grid">
           <Reveal className="hire-card">
+            <div className="hire-card-top">
+              <span className="hire-card-icon" aria-hidden="true">
+                <Speaker size={20} />
+              </span>
+              <span className="hire-card-pill">Gigs &amp; events</span>
+            </div>
             <h3>PA Hire</h3>
             <p>
               The Band Booth has on offer a number of high quality PA kits for
@@ -102,15 +108,26 @@ export function Hire() {
             </p>
             <ul className="hire-list">
               {HIRE_ITEMS.map((item) => (
-                <li key={item}>{item}</li>
+                <li key={item}>
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
               ))}
             </ul>
-            <Link to="/contact-3" className="text-link">
-              Ask about a PA kit <ArrowUpRight size={16} />
-            </Link>
+            <div className="hire-card-footer">
+              <Link to="/contact" className="button button-coral">
+                Ask about a PA kit <ArrowUpRight size={16} />
+              </Link>
+            </div>
           </Reveal>
 
           <Reveal delay={0.1} className="hire-card hire-card-storage">
+            <div className="hire-card-top">
+              <span className="hire-card-icon" aria-hidden="true">
+                <Lock size={20} />
+              </span>
+              <span className="hire-card-pill is-soon">Monthly · Coming soon</span>
+            </div>
             <h3>Storage</h3>
             <p>
               Lacking space at home or tired of lugging equipment with you
@@ -121,9 +138,25 @@ export function Hire() {
               Our new storage space is under construction but will be available
               soon. Available on a monthly basis at reasonable prices.
             </p>
-            <Link to="/contact-3" className="text-link">
-              Contact us for pricing and availability <ArrowUpRight size={16} />
-            </Link>
+            <ul className="hire-list">
+              <li>
+                <CheckCircle2 size={15} aria-hidden="true" />
+                <span>Secure locked area on site in Dandenong</span>
+              </li>
+              <li>
+                <CheckCircle2 size={15} aria-hidden="true" />
+                <span>Flexible monthly storage rates</span>
+              </li>
+              <li>
+                <CheckCircle2 size={15} aria-hidden="true" />
+                <span>Step straight from storage into your room</span>
+              </li>
+            </ul>
+            <div className="hire-card-footer">
+              <Link to="/contact" className="button button-dark">
+                Contact us for pricing &amp; availability <ArrowUpRight size={16} />
+              </Link>
+            </div>
           </Reveal>
         </div>
       </div>
@@ -139,25 +172,58 @@ export function About() {
       aria-labelledby="about-heading"
     >
       <div className="page-width">
-        <Reveal className="about-intro">
-          <SectionLabel>ABOUT THE BOOTH</SectionLabel>
-          <h2 id="about-heading" className="display-heading">
-            Welcome to The Band Booth V2.
-          </h2>
-          <p>
-            Welcome to the new home of The Band Booth rehearsal studios. We
-            have five brand new, fully soundproofed rooms, and our freshly built
-            space is all about giving local musicians a quality, comfortable
-            spot to create, rehearse, and connect. While we&rsquo;ve moved from
-            our original location, we&rsquo;re still located in Dandenong and
-            we&rsquo;re proud to carry on the legacy built by the previous
-            owners Shane and Paul &mdash; continuing to support the local music
-            scene and provide a creative hub for the community. Whether
-            you&rsquo;re just jamming with your mates, gearing up for a gig or
-            looking for a chilled space to play, The Band Booth is here to keep
-            the music alive and loud.
-          </p>
-        </Reveal>
+        <div className="about-hero-grid">
+          <Reveal className="about-intro">
+            <SectionLabel>ABOUT THE BOOTH</SectionLabel>
+            <h2 id="about-heading" className="display-heading">
+              Welcome to The Band Booth V2.
+            </h2>
+            <p>
+              Welcome to the new home of The Band Booth rehearsal studios. We
+              have five brand new, fully soundproofed rooms, and our freshly built
+              space is all about giving local musicians a quality, comfortable
+              spot to create, rehearse, and connect. While we&rsquo;ve moved from
+              our original location, we&rsquo;re still located in Dandenong and
+              we&rsquo;re proud to carry on the legacy built by the previous
+              owners Shane and Paul &mdash; continuing to support the local music
+              scene and provide a creative hub for the community. Whether
+              you&rsquo;re just jamming with your mates, gearing up for a gig or
+              looking for a chilled space to play, The Band Booth is here to keep
+              the music alive and loud.
+            </p>
+          </Reveal>
+
+          <Reveal delay={0.08} className="about-facts-card">
+            <span className="about-facts-eyebrow">THE VENUE</span>
+            <dl className="about-facts-list">
+              <div>
+                <dt>5</dt>
+                <dd>Soundproofed rooms with PA &amp; mics included</dd>
+              </div>
+              <div>
+                <dt>6.5h</dt>
+                <dd>Day &amp; evening sessions, 7 days a week</dd>
+              </div>
+              <div>
+                <dt>3175</dt>
+                <dd>36 Hutton Street, Dandenong VIC</dd>
+              </div>
+            </dl>
+            <div className="about-facts-actions">
+              <Link to="/rooms" className="button button-dark">
+                Explore the rooms <ArrowUpRight size={16} />
+              </Link>
+              <Link to="/book" className="button button-coral">
+                Book a session <ArrowUpRight size={16} />
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+
+        <div className="about-team-header">
+          <SectionLabel>MEET THE TEAM</SectionLabel>
+          <h3>The people keeping the rooms ready.</h3>
+        </div>
 
         <div className="about-team">
           <Reveal className="team-card">
@@ -247,9 +313,16 @@ export function ContactUs() {
             <div>
               <h3>Address</h3>
               <address>
-                36 Hutton Street
-                <br />
-                Dandenong, Victoria 3175
+                <a
+                  href={SOCIALS.google}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="contact-address-link"
+                >
+                  36 Hutton Street
+                  <br />
+                  Dandenong, Victoria 3175
+                </a>
               </address>
               <a
                 href={SOCIALS.google}
@@ -279,17 +352,38 @@ export function ContactUs() {
           </div>
 
           <div className="contact-detail">
-            <span className="contact-social-icon" aria-hidden="true">
-              @
-            </span>
+            <Clock3 size={17} aria-hidden="true" />
+            <div>
+              <h3>Opening Hours</h3>
+              <p className="contact-hours-copy">Mon &ndash; Sat: 10:00 am &ndash; 11:00 pm</p>
+              <p className="contact-hours-copy">Sun &amp; Public Holidays: 10:00 am &ndash; 10:00 pm</p>
+            </div>
+          </div>
+
+          <div className="contact-detail">
+            <Music2 size={17} aria-hidden="true" />
             <div>
               <h3>Social Media</h3>
               <div className="contact-socials">
-                <a href={SOCIALS.instagram} target="_blank" rel="noreferrer">
-                  Instagram <ArrowUpRight size={13} />
+                <a
+                  href={SOCIALS.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="The Band Booth on Instagram"
+                  title="Instagram"
+                  className="social-icon-link"
+                >
+                  <InstagramIcon size={18} />
                 </a>
-                <a href={SOCIALS.facebook} target="_blank" rel="noreferrer">
-                  Facebook <ArrowUpRight size={13} />
+                <a
+                  href={SOCIALS.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="The Band Booth on Facebook"
+                  title="Facebook"
+                  className="social-icon-link"
+                >
+                  <FacebookIcon size={18} />
                 </a>
               </div>
             </div>
@@ -298,6 +392,10 @@ export function ContactUs() {
 
         <Reveal delay={0.1}>
           <form className="contact-form" onSubmit={handleSubmit}>
+            <div className="contact-form-head contact-form-full">
+              <h3>Send us a message</h3>
+              <p>Questions about bookings, PA hire, storage, or band hire? Drop us a line.</p>
+            </div>
             <label>
               First Name
               <input name="firstName" type="text" required autoComplete="given-name" />
