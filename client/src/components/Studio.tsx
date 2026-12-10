@@ -154,7 +154,7 @@ export function Gallery({
                     delay={0.08}
                     className="gallery-tile bento-wide gallery-video-tile"
                   >
-                    <Link to="/general-6" aria-label="Watch the rehearsal room tours">
+                    <Link to="/rooms#room-tour" aria-label="Watch the rehearsal room tours">
                       <AutoVideo
                         src={ROOM_VIDEOS[1].src}
                         poster={GALLERY[0].src}
@@ -183,7 +183,7 @@ export function Gallery({
                     <span className="gallery-stat-copy">
                       rooms, each with a PA, mics and room to breathe.
                     </span>
-                    <Link to="/general-6" className="text-link">
+                    <Link to="/rooms#room-tour" className="text-link">
                       Take the tour <ArrowUpRight size={15} />
                     </Link>
                   </Reveal>

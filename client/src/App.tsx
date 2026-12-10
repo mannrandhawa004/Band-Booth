@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig } from "motion/react";
 import {
   BrowserRouter,
   MemoryRouter,
+  Navigate,
   Route,
   Routes,
   useLocation,
@@ -19,7 +20,6 @@ import LoadingScreen from "./components/LoadingScreen";
 import PhotoViewer from "./components/PhotoViewer";
 import Home from "./pages/Home";
 import RoomsPage from "./pages/Rooms";
-import ToursPage from "./pages/Tours";
 import StudioPage from "./pages/Studio";
 import PricingPage from "./pages/Pricing";
 import ServicesPage from "./pages/Services";
@@ -139,7 +139,7 @@ function AppShell() {
             />
             <Route
               path="/general-6"
-              element={<ToursPage onBook={openBooking} />}
+              element={<Navigate to="/rooms" replace />}
             />
             <Route
               path="/studio"

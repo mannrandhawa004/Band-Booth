@@ -82,7 +82,7 @@ export function Footer() {
         <nav className="footer-sitemap" aria-label="Footer navigation">
           <Link to="/">Home</Link>
           <Link to="/rooms">Rooms</Link>
-          <Link to="/general-6">Room tours</Link>
+          <Link to="/rooms#room-tour">Room tours</Link>
           <Link to="/studio">Studio</Link>
           <Link to="/pricing">Rates &amp; gear</Link>
           <Link to="/services-4">PA hire / storage</Link>
