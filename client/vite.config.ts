@@ -10,7 +10,6 @@ const __dirname = path.dirname(__filename);
 
 async function localApiHandlers(config: ResolvedConfig) {
   const { createAuthHandler } = await import("./server/auth.mjs");
-  const { createFooterHandler } = await import("./server/footer.mjs");
   const env = loadEnv(config.mode, config.envDir, "GOOGLE_");
   return {
     auth: createAuthHandler({
@@ -21,7 +20,6 @@ async function localApiHandlers(config: ResolvedConfig) {
         redirectUri: env.GOOGLE_REDIRECT_URI,
       },
     }),
-    footer: createFooterHandler(),
   };
 }
 
@@ -30,17 +28,13 @@ const localApi: Plugin = {
   async configureServer(server) {
     const handlers = await localApiHandlers(server.config);
     server.middlewares.use((request, response, next) => {
-      void handlers.auth(request, response, () => {
-        void handlers.footer(request, response, next);
-      });
+      void handlers.auth(request, response, next);
     });
   },
   async configurePreviewServer(server) {
     const handlers = await localApiHandlers(server.config);
     server.middlewares.use((request, response, next) => {
-      void handlers.auth(request, response, () => {
-        void handlers.footer(request, response, next);
-      });
+      void handlers.auth(request, response, next);
     });
   },
 };

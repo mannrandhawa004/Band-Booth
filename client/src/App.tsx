@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import {
   BrowserRouter,
@@ -13,8 +13,8 @@ import {
 import Nav from "./components/Nav";
 import { Contact } from "./components/Closing";
 import FuzzyCritterFooter from "./footer/FuzzyCritterFooter";
+import { applyFooterColors, useFooterColors } from "./footer/footerColors";
 import { createDefaultFooterConfig } from "../shared/footer-data.js";
-import { fetchFooterConfig } from "./utils/footerApi";
 import { BookingPage, MyBookings } from "./pages/BookingWorkspace";
 import LoadingScreen from "./components/LoadingScreen";
 import PhotoViewer from "./components/PhotoViewer";
@@ -58,22 +58,14 @@ function AppShell() {
   const standaloneAdmin = /^\/admin(?:\/|$)/i.test(location.pathname);
   const standaloneFooter = location.pathname === "/footer";
   const standalone = standaloneAccount || standaloneAdmin || standaloneFooter;
-  const [footerConfig, setFooterConfig] = useState(() => createDefaultFooterConfig());
+  const footerDefaults = useMemo(() => createDefaultFooterConfig(), []);
+  const footerColors = useFooterColors();
+  const footerCritters = useMemo(
+    () => applyFooterColors(footerDefaults.critters, footerColors),
+    [footerDefaults, footerColors],
+  );
   const [welcome, setWelcome] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchFooterConfig()
-      .then((next) => {
-        if (!cancelled) setFooterConfig(next);
-      })
-      .catch(() => {
-        // Keep the bundled defaults when the API is unavailable (e.g. static preview).
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
   const welcomeName = location.state?.welcomeName;
   useEffect(() => {
     if ((!standaloneAdmin && location.pathname !== "/") || typeof welcomeName !== "string") return;
@@ -164,18 +156,18 @@ function AppShell() {
               path="/footer"
               element={
                 <FuzzyCritterFooter
-                  wordmark={footerConfig.wordmark}
-                  name={footerConfig.name}
-                  tagline={footerConfig.tagline}
-                  dropLabel={footerConfig.dropLabel}
-                  critters={footerConfig.critters}
-                  gravity={footerConfig.gravity}
-                  bounce={footerConfig.bounce}
-                  wind={footerConfig.wind}
-                  density={footerConfig.density}
-                  sound={footerConfig.sound}
-                  curve={footerConfig.curve}
-                  idleHops={footerConfig.idleHops}
+                  wordmark={footerDefaults.wordmark}
+                  name={footerDefaults.name}
+                  tagline={footerDefaults.tagline}
+                  dropLabel={footerDefaults.dropLabel}
+                  critters={footerCritters}
+                  gravity={footerDefaults.gravity}
+                  bounce={footerDefaults.bounce}
+                  wind={footerDefaults.wind}
+                  density={footerDefaults.density}
+                  sound={footerDefaults.sound}
+                  curve={footerDefaults.curve}
+                  idleHops={footerDefaults.idleHops}
                   autoDrop
                 />
               }
@@ -186,18 +178,18 @@ function AppShell() {
         </main>
         {!standalone && (
           <FuzzyCritterFooter
-            wordmark={footerConfig.wordmark}
-            name={footerConfig.name}
-            tagline={footerConfig.tagline}
-            dropLabel={footerConfig.dropLabel}
-            critters={footerConfig.critters}
-            gravity={footerConfig.gravity}
-            bounce={footerConfig.bounce}
-            wind={footerConfig.wind}
-            density={footerConfig.density}
-            sound={footerConfig.sound}
-            curve={footerConfig.curve}
-            idleHops={footerConfig.idleHops}
+            wordmark={footerDefaults.wordmark}
+            name={footerDefaults.name}
+            tagline={footerDefaults.tagline}
+            dropLabel={footerDefaults.dropLabel}
+            critters={footerCritters}
+            gravity={footerDefaults.gravity}
+            bounce={footerDefaults.bounce}
+            wind={footerDefaults.wind}
+            density={footerDefaults.density}
+            sound={footerDefaults.sound}
+            curve={footerDefaults.curve}
+            idleHops={footerDefaults.idleHops}
           />
         )}
       </div>

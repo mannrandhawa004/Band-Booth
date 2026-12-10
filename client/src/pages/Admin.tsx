@@ -84,7 +84,7 @@ export default function AdminPage() {
               aria-controls="admin-panel-footer"
               onClick={() => setTab("footer")}
             >
-              <Shapes size={16} aria-hidden="true" /> 3D footer
+              <Shapes size={16} aria-hidden="true" /> Footer colours
             </button>
           </div>
         </div>
