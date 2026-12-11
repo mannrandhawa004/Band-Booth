@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Menu, User, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuthSession } from "../utils/auth";
-import { ProfilePopup } from "../pages/BookingWorkspace";
+const ProfilePopup = lazy(() => import("../pages/BookingWorkspace").then((module) => ({ default: module.ProfilePopup })));
 import { Brand } from "./shared";
 
 const links = [
@@ -56,7 +56,7 @@ export default function Nav({ onBook }: { onBook: () => void }) {
 
   return (
     <header className="site-header header-solid">
-      {session && profileOpen && <ProfilePopup close={() => { setProfileOpen(false); requestAnimationFrame(() => profileTrigger.current?.focus()); }} />}
+      {session && profileOpen && <Suspense fallback={null}><ProfilePopup close={() => { setProfileOpen(false); requestAnimationFrame(() => profileTrigger.current?.focus()); }} /></Suspense>}
       <div className="page-width nav-inner">
         <Link
           className="brand-link"
@@ -79,7 +79,18 @@ export default function Nav({ onBook }: { onBook: () => void }) {
           ))}
         </nav>
         <div className="nav-actions">
-          {session && <button ref={profileTrigger} className="account-link profile-trigger" aria-label="View profile" aria-haspopup="dialog" onClick={() => setProfileOpen(true)}><User size={18} aria-hidden="true" /><span>Profile</span></button>}
+          {session && (
+            <button
+              ref={profileTrigger}
+              className="account-link profile-trigger"
+              aria-label={`View profile for ${session.user.email}`}
+              aria-haspopup="dialog"
+              aria-expanded={profileOpen}
+              onClick={() => setProfileOpen(true)}
+            >
+              <span className="profile-initial" aria-hidden="true">{session.user.email.trim().slice(0, 2).toUpperCase() || "?"}</span>
+            </button>
+          )}
           {!session && <Link
             to="/account"
             className={
