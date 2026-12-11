@@ -134,6 +134,7 @@ export function createAuthHandler({
     FROM google_identities JOIN users ON google_identities.user_id = users.id
     WHERE subject = ?
   `);
+  const hasGoogleIdentity = db.prepare("SELECT 1 FROM google_identities WHERE user_id = ?");
   const insertGoogleIdentity = db.prepare("INSERT INTO google_identities (subject, user_id) VALUES (?, ?)");
   const insertSession = db.prepare("INSERT INTO sessions VALUES (?, ?, ?)");
   const deleteSession = db.prepare("DELETE FROM sessions WHERE token_hash = ?");
@@ -192,6 +193,12 @@ export function createAuthHandler({
             return user;
           })?.cookie,
         );
+      }
+      if (action === "google/session" && request.method === "GET") {
+        const user = currentSession ? findSession.get(currentSession, Date.now()) : null;
+        return json(response, 200, {
+          user: user && hasGoogleIdentity.get(user.id) ? { ...user, role: "user" } : null,
+        });
       }
       if (action === "session" && request.method === "GET") {
         const user = currentSession ? findSession.get(currentSession, Date.now()) : null;

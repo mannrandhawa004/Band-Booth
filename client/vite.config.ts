@@ -40,14 +40,24 @@ const localApi: Plugin = {
 };
 
 // https://vite.dev/config/
-export default defineConfig({
-  // Relative asset URLs let the built index.html also run from disk or a
-  // subdirectory, not only from a server's root.
-  base: "./",
-  plugins: [react(), tailwindcss(), viteSingleFile(), localApi],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "src"),
+export default defineConfig(({ mode }) => {
+  const { BAND_BOOTH_API_TARGET } = loadEnv(mode, process.cwd(), "BAND_BOOTH_");
+  const target = BAND_BOOTH_API_TARGET?.trim() || "http://localhost:5000";
+  const proxy = {
+    "/api/user": { target, changeOrigin: true },
+    "/api/admin": { target, changeOrigin: true },
+  };
+
+  return {
+    // Relative asset URLs let the built index.html also run from disk or a subdirectory.
+    base: "./",
+    plugins: [react(), tailwindcss(), viteSingleFile(), localApi],
+    server: { proxy },
+    preview: { proxy },
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "src"),
+      },
     },
-  },
+  };
 });
