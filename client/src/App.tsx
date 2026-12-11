@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import {
   BrowserRouter,
@@ -12,24 +12,25 @@ import {
 } from "react-router-dom";
 import Nav from "./components/Nav";
 import { Contact } from "./components/Closing";
-import FuzzyCritterFooter from "./footer/FuzzyCritterFooter";
+const FuzzyCritterFooter = lazy(() => import("./footer/FuzzyCritterFooter"));
 import { applyFooterColors, useFooterColors } from "./footer/footerColors";
 import { createDefaultFooterConfig } from "../shared/footer-data.js";
-import { BookingPage, MyBookings } from "./pages/BookingWorkspace";
+const BookingPage = lazy(() => import("./pages/BookingWorkspace").then((module) => ({ default: module.BookingPage })));
+const MyBookings = lazy(() => import("./pages/BookingWorkspace").then((module) => ({ default: module.MyBookings })));
 import LoadingScreen from "./components/LoadingScreen";
-import PhotoViewer from "./components/PhotoViewer";
+const PhotoViewer = lazy(() => import("./components/PhotoViewer"));
 import Home from "./pages/Home";
-import RoomsPage from "./pages/Rooms";
-import StudioPage from "./pages/Studio";
-import ServicesPage from "./pages/Services";
-import BandsForHirePage from "./pages/BandsForHire";
-import BandProfilePage from "./pages/BandProfile";
+const RoomsPage = lazy(() => import("./pages/Rooms"));
+const StudioPage = lazy(() => import("./pages/Studio"));
+const ServicesPage = lazy(() => import("./pages/Services"));
+const BandsForHirePage = lazy(() => import("./pages/BandsForHire"));
+const BandProfilePage = lazy(() => import("./pages/BandProfile"));
 import { BAND_PROFILES } from "./bands";
-import AboutPage from "./pages/About";
-import ContactPage from "./pages/Contact";
-import AuthPage from "./pages/Auth";
-import AdminPage from "./pages/Admin";
-import NotFound from "./pages/NotFound";
+const AboutPage = lazy(() => import("./pages/About"));
+const ContactPage = lazy(() => import("./pages/Contact"));
+const AuthPage = lazy(() => import("./pages/Auth"));
+const AdminPage = lazy(() => import("./pages/Admin"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 function ScrollToTop() {
   const { pathname, search, hash, state } = useLocation();
@@ -112,6 +113,7 @@ function AppShell() {
           id="main"
           className={location.pathname === "/" || standalone ? undefined : "inner-page"}
         >
+          <Suspense fallback={<p className="page-width" role="status">Loading page...</p>}>
           <Routes>
             <Route
               path="/"
@@ -174,6 +176,8 @@ function AppShell() {
             />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <ScrollToTop />
+          </Suspense>
           {!standalone && <Contact onBook={() => openBooking()} />}
         </main>
         {!standalone && (

@@ -13,9 +13,7 @@ type BackendUser = {
 type AuthUser = BackendUser & { name: string };
 
 type BackendSession = { token: string; user: BackendUser };
-type Session =
-  | { user: AuthUser; source: "backend" }
-  | { user: AuthUser; source: "google" };
+type Session = { user: AuthUser };
 
 type ApiResponse<T = unknown> = {
   success: boolean;
@@ -31,7 +29,6 @@ const api = axios.create({
   headers: { Accept: "application/json" },
 });
 
-const googleApi = axios.create({ baseURL: "/api/auth", timeout: 15_000 });
 const SESSION_KEY = "band-booth-auth-session";
 const listeners = new Set<() => void>();
 let currentSession: Session | null | undefined;
@@ -93,7 +90,7 @@ function openBackendSession(session: BackendSession | undefined, expectedRole?: 
   const profile = { ...user, name: user.email.split("@")[0] };
   updateStoredSession({ token, user });
   checkExpiry();
-  setSession({ source: "backend", user: profile });
+  setSession({ user: profile });
   return profile;
 }
 
@@ -153,7 +150,6 @@ export async function signInAuth(email: string, password: string) {
 }
 
 export async function signOutAuth() {
-  if (currentSession?.source === "google") await googleApi.post("/signout", {});
   window.clearTimeout(expiryTimer);
   updateStoredSession(null);
   setSession(null);
@@ -168,14 +164,7 @@ async function restoreSession() {
   }
   updateStoredSession(null);
 
-  let googleSession: Session | null = null;
-  try {
-    const { data } = await googleApi.get<{ user: AuthUser | null }>("/google/session");
-    if (data?.user?.role === "user") googleSession = { source: "google", user: data.user };
-  } catch {
-    // The separate Google service may not be configured on this deployment.
-  }
-  if (currentSession === undefined) setSession(googleSession);
+  if (currentSession === undefined) setSession(null);
 }
 
 function subscribe(listener: () => void) {

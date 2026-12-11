@@ -25,12 +25,6 @@ Start the separate Band Booth backend on port 5000, then run `npm run dev` in `c
 
 The default `VITE_API_URL=/api` uses Vite's proxy to reach `http://localhost:5000` in development and preview. Set `BAND_BOOTH_API_TARGET` if the backend listens on a different origin. For production, set `VITE_API_URL` to the hosted backend URL including `/api`, or route same-origin `/api/user/*` and `/api/admin/*` requests to the backend. Serve page URLs such as `/account` from `index.html`.
 
-### Google sign-in
-
-Google sign-in uses the frontend's separate same-origin OAuth service and session cookie. For local development, register `http://localhost:5173/api/auth/google/callback` with your Google OAuth web client. Copy the three `GOOGLE_` settings from `.env.example` into `.env.local`, enter your client ID and secret, and restart Vite.
-
-For production, start the OAuth service with `npm run start:api`, set `NODE_ENV=production`, and route `/api/auth/*` to it. Register the public HTTPS callback with Google, set `GOOGLE_REDIRECT_URI` to that URL, and keep the OAuth service's SQLite file on a persistent volume. This service binds to `127.0.0.1:3000` by default and supports `AUTH_PORT` and `AUTH_DB_PATH`.
-
 ## Frontend Scope
 
 - The native booking board at `/book` handles availability, email-first details, backline and stage-lighting extras, a simulated payment, confirmation and self-service changes. The old planner links into the same board.

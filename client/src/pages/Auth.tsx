@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -16,7 +15,7 @@ import {
   Mail,
   KeyRound,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Reveal, SectionLabel } from "../components/shared";
 import { asset } from "../utils/asset";
 import {
@@ -34,13 +33,6 @@ type Field = "email" | "otp" | "password" | "confirmPassword";
 type SignupStep = "email" | "otp" | "password";
 type FormValues = Record<Field, string>;
 type Notice = { message: string; error?: boolean };
-
-const GOOGLE_MESSAGES: Readonly<Record<string, string>> = {
-  unavailable: "Google sign-in is currently unavailable. You can continue with email.",
-  cancelled: "Google sign-in was cancelled. You can try again.",
-  existing: "This email already has an account. Sign in with your existing method.",
-  failed: "Google sign-in couldn't be completed. Please try again.",
-};
 
 const EMPTY_VALUES: FormValues = { email: "", otp: "", password: "", confirmPassword: "" };
 const MODES: AuthMode[] = ["signin", "signup"];
@@ -134,7 +126,6 @@ function AuthLayout({ children }: { children: ReactNode }) {
 export default function AuthPage() {
   const user = useAccountUser();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState<AuthMode>("signin");
   const [step, setStep] = useState<SignupStep>("email");
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
@@ -142,23 +133,6 @@ export default function AuthPage() {
   const [visiblePassword, setVisiblePassword] = useState<Field | null>(null);
   const [pending, setPending] = useState<"submit" | "resend" | "signout" | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const googleStatus = searchParams.get("google");
-
-  useEffect(() => {
-    if (!googleStatus) return;
-    if (googleStatus === "success") {
-      if (user === undefined) return;
-      if (user) {
-        navigate("/", { replace: true, state: { welcomeName: user.name } });
-        return;
-      }
-    }
-    const message = Object.prototype.hasOwnProperty.call(GOOGLE_MESSAGES, googleStatus) ? GOOGLE_MESSAGES[googleStatus] : GOOGLE_MESSAGES.failed;
-    setNotice({ message, error: true });
-    const next = new URLSearchParams(searchParams);
-    next.delete("google");
-    setSearchParams(next, { replace: true });
-  }, [googleStatus, navigate, searchParams, setSearchParams, user]);
 
   const isSignup = mode === "signup";
   const copy = isSignup ? SIGNUP_COPY[step] : {
@@ -343,15 +317,6 @@ export default function AuthPage() {
           </p>
           {message}
 
-          {mode === "signin" && (
-            <>
-              <button type="button" className="auth-google" disabled={!!pending} onClick={() => window.location.assign("/api/auth/google")}>
-                <img src={asset("/images/google-g.png")} width="18" height="18" alt="" />
-                Continue with Google
-              </button>
-              <p className="auth-provider-divider">or continue with email</p>
-            </>
-          )}
 
           <form className="auth-form" onSubmit={handleSubmit} aria-busy={!!pending} noValidate>
             {fields.map((field) => {

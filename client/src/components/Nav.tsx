@@ -153,8 +153,12 @@ export default function Nav({ onBook }: { onBook: () => void }) {
                     setProfileOpen(true);
                   }}
                 >
-                  Profile
-                  <User size={17} aria-hidden="true" />
+                  <span className="mobile-profile-avatar" aria-hidden="true">{session.user.email.trim().slice(0, 2).toUpperCase() || "?"}</span>
+                  <span className="mobile-profile-details">
+                    <span>Profile</span>
+                    <span className="mobile-profile-email">{session.user.email}</span>
+                  </span>
+                  <ArrowUpRight size={17} aria-hidden="true" />
                 </button>
               ) : (
                 <Link
