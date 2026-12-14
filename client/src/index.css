@@ -1469,22 +1469,6 @@ footer[id] {
   color: var(--color-coral-ink);
 }
 
-.not-found {
-  min-height: 65vh;
-  display: flex;
-  align-items: center;
-}
-.not-found .display-heading {
-  margin-top: 6px;
-}
-.not-found p {
-  max-width: 420px;
-  margin: 20px 0 26px;
-  color: var(--color-muted);
-  font-size: 13px;
-  line-height: 1.8;
-}
-
 /* Additional pages from the original site */
 .home-update {
   padding-block: 44px;
