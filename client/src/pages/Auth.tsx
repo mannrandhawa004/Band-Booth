@@ -15,7 +15,7 @@ import {
   Mail,
   KeyRound,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Reveal, SectionLabel } from "../components/shared";
 import { asset } from "../utils/asset";
 import {
@@ -126,13 +126,15 @@ function AuthLayout({ children }: { children: ReactNode }) {
 export default function AuthPage() {
   const user = useAccountUser();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = typeof location.state?.returnTo === "string" && /^\/(book(?:\?|$)|account\/bookings(?:\?|$))/.test(location.state.returnTo) ? location.state.returnTo : null;
   const [mode, setMode] = useState<AuthMode>("signin");
   const [step, setStep] = useState<SignupStep>("email");
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [visiblePassword, setVisiblePassword] = useState<Field | null>(null);
   const [pending, setPending] = useState<"submit" | "resend" | "signout" | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(() => location.state?.loginRequired ? { message: "Please sign in to continue your booking." } : null);
 
   const isSignup = mode === "signup";
   const copy = isSignup ? SIGNUP_COPY[step] : {
@@ -212,7 +214,7 @@ export default function AuthPage() {
       if (!isSignup) {
         const signedIn = await signInAuth(values.email, values.password);
         resetForm();
-        navigate(signedIn.role === "admin" ? "/admin" : "/", { replace: true, state: { welcomeName: signedIn.name } });
+        navigate(signedIn.role === "admin" ? "/admin" : returnTo || "/", { replace: true, state: { welcomeName: signedIn.name } });
       } else if (step === "email") {
         await sendCode();
       } else if (step === "otp") {

@@ -3,7 +3,8 @@ import { ArrowUpRight, ChevronDown, Maximize2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { EXTRAS, GALLERY, ROOMS, ROOM_VIDEOS } from "../data";
 import { asset } from "../utils/asset";
-import { getAll, message } from "../utils/api";
+import { message } from "../utils/api";
+import { roomsApi } from "../api/rooms";
 import AutoVideo from "./AutoVideo";
 import { ArcGallery } from "./ui/arc-gallery";
 import { Reveal, SectionLabel } from "./shared";
@@ -244,7 +245,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
 
   useEffect(() => {
     let active = true;
-    getAll<ApiRoom>("/user/rooms")
+    roomsApi.list<ApiRoom>()
       .then(rooms => {
         if (!active) return;
         setApiRows(rooms.map(room => {

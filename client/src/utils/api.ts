@@ -1,17 +1,15 @@
 ﻿import axios from "axios";
 import { getAuthToken, signOutAuth } from "./auth";
 
-export const api = axios.create({
-  baseURL: (import.meta.env.VITE_API_URL?.trim() || "/api").replace(/\/+$/, ""),
-  timeout: 15000,
-});
+export { http as api } from "../api/http";
+import { http as api } from "../api/http";
 api.interceptors.request.use((config) => {
   const token = getAuthToken();
   if (token) config.headers.Authorization = "Bearer " + token;
   return config;
 });
 api.interceptors.response.use(undefined, async (error) => {
-  if (axios.isAxiosError(error) && error.response?.status === 401 && getAuthToken()) {
+  if (axios.isAxiosError(error) && error.response?.status === 401 && !error.config?.url?.includes("/auth/") && getAuthToken() && error.config?.headers?.Authorization === "Bearer " + getAuthToken()) {
     await signOutAuth().catch(() => undefined);
   }
   return Promise.reject(error);
@@ -27,7 +25,10 @@ export async function getAll<T>(url: string, params: Record<string, string | num
   while (hasNext) {
     const response = await api.get(url, { params: { ...params, page, limit: 100 } });
     const payload = response.data;
-    const chunk = Array.isArray(payload?.data) ? payload.data : [];
+    if (payload?.success !== true || !Array.isArray(payload.data)) {
+      throw new Error("The server returned an unexpected list response for " + url);
+    }
+    const chunk = payload.data;
     items.push(...chunk);
     hasNext = payload?.meta?.pagination?.has_next === true;
     page += 1;

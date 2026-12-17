@@ -9,7 +9,8 @@ import { motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GALLERY, ROOMS } from "../data";
-import { getAll, message } from "../utils/api";
+import { message } from "../utils/api";
+import { roomsApi } from "../api/rooms";
 import { Reveal, SectionLabel } from "./shared";
 
 type ApiRoom = {
@@ -190,7 +191,7 @@ export default function Rooms({
 
   useEffect(() => {
     let active = true;
-    getAll<ApiRoom>("/user/rooms")
+    roomsApi.list<ApiRoom>()
       .then((apiRooms) => {
         if (!active) return;
         setRooms(toDisplayRooms(apiRooms));

@@ -1,7 +1,8 @@
 ﻿import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { api, getAll, message } from "../utils/api";
+import { message } from "../utils/api";
+import { roomsApi } from "../api/rooms";
 import { ROOMS, ROOM_VIDEOS } from "../data";
 import "./Rooms.css";
 
@@ -27,14 +28,14 @@ export default function LiveRooms({ onBook }: { onBook: (id?: string) => void })
   const selected = rooms?.find(item => String(item.id) === requested || item.slug === requested || item.slug === requested + "-room") || rooms?.[0];
   useEffect(() => {
     let active = true;
-    getAll<Room>("/user/rooms").then(items => { if (active) setRooms(items); }).catch(e => { if (active) setError(message(e)); });
+    roomsApi.list<Room>().then(items => { if (active) setRooms(items); }).catch(e => { if (active) setError(message(e)); });
     return () => { active = false; };
   }, []);
   useEffect(() => {
     setDetail(null);
     if (!selected) return;
     let active = true;
-    api.get("/user/rooms/" + selected.id).then(r => { if (active) setDetail(r.data.data); }).catch(e => { if (active) setError(message(e)); });
+    roomsApi.detail(selected.id).then(r => { if (active) setDetail(r.data.data); }).catch(e => { if (active) setError(message(e)); });
     return () => { active = false; };
   }, [selected?.id]);
   const visual = detail && ROOMS.find(item => detail.slug === item.id + "-room" || detail.slug === item.id);

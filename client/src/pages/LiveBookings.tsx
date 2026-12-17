@@ -1,6 +1,10 @@
 ﻿import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { api, getAll, message } from "../utils/api";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { message } from "../utils/api";
+import { roomsApi } from "../api/rooms";
+import { instrumentsApi } from "../api/instruments";
+import { bookingsApi } from "../api/bookings";
+import { settingsApi } from "../api/settings";
 import { useAccountUser } from "../utils/auth";
 import "./BookingWorkspace.css";
 
@@ -17,22 +21,24 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 }
 function Access({ children }: { children: ReactNode }) {
   const user = useAccountUser();
+  const location = useLocation();
   if (user === undefined) return <p role="status">Checking your account…</p>;
-  if (!user) return <p>Please <Link to="/account">sign in</Link> to continue.</p>;
+  if (!user) return <Navigate to="/account" replace state={{ returnTo: location.pathname + location.search + location.hash, loginRequired: true }} />;
   if (user.role !== "user") return <p>Please use a customer account to access bookings.</p>;
   return <>{children}</>;
 }
 export function BookingPage() { return <Shell title="Book a session"><Access><BookingForm /></Access></Shell>; }
 function BookingForm() {
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
+  const requestedRoom = search.get("room");
   const [settings, setSettings] = useState<Settings | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [room, setRoom] = useState("");
   const [roomDetails, setRoomDetails] = useState<Room | null>(null);
   const [catalog, setCatalog] = useState<CatalogInstrument[] | null>(null);
-  const [date, setDate] = useState("");
-  const [start, setStart] = useState("10:00");
-  const [end, setEnd] = useState("13:00");
+  const [date, setDate] = useState(() => search.get("date") || "");
+  const [start, setStart] = useState(() => /^([01]\d|2[0-3]):00$/.test(search.get("start") || "") ? search.get("start")! : "10:00");
+  const [end, setEnd] = useState(() => /^(0[1-9]|1\d|2[0-4]):00$/.test(search.get("end") || "") ? search.get("end")! : "13:00");
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [instruments, setInstruments] = useState<Instrument[] | null>(null);
   const [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -43,27 +49,42 @@ function BookingForm() {
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let live = true;
-    Promise.all([api.get("/user/settings"), getAll<Room>("/user/rooms"), getAll<CatalogInstrument>("/user/instruments")]).then(([settingsRes, list, catalogItems]) => {
+    Promise.all([settingsApi.user(), roomsApi.list<Room>(), instrumentsApi.list<CatalogInstrument>()]).then(([settingsRes, list, catalogItems]) => {
       if (!live) return;
       setSettings(settingsRes.data.data);
       setRooms(list);
       setCatalog(catalogItems);
-      const requested = search.get("room");
+      const requested = requestedRoom;
       const match = list.find(item => String(item.id) === requested || item.slug === requested || item.slug === requested + "-room");
       if (match) setRoom(String(match.id));
     }).catch(e => { if (live) setError(message(e)); });
     return () => { live = false; };
-  }, [search]);
+  }, [requestedRoom]);
   useEffect(() => {
     if (!settings?.is_fixed_hours) return;
     const hour = Number(start.slice(0, 2)) + settings.fixed_booking_hours;
     setEnd(hour <= 24 ? time(hour) : "");
   }, [start, settings]);
   useEffect(() => {
+    if (!room) return;
+    const next = new URLSearchParams(search);
+    next.set("room", room);
+    if (date) {
+      next.set("date", date);
+      next.set("start", start);
+      if (end) next.set("end", end); else next.delete("end");
+    } else {
+      next.delete("date"); next.delete("start"); next.delete("end");
+    }
+    if (next.toString() !== search.toString()) {
+      setSearch(next, { replace: true, state: { keepScroll: true } });
+    }
+  }, [room, date, start, end, search, setSearch]);
+  useEffect(() => {
     setRoomDetails(null);
     if (!room) return;
     let live = true;
-    api.get("/user/rooms/" + room).then(response => {
+    roomsApi.detail(room).then(response => {
       if (live) setRoomDetails(response.data.data);
     }).catch(e => { if (live) setError(message(e)); });
     return () => { live = false; };
@@ -72,7 +93,7 @@ function BookingForm() {
     setSlots(null);
     if (!room || !date) return;
     let live = true;
-    api.get("/user/rooms/" + room + "/availability", { params: { date } }).then(r => {
+    roomsApi.availability(room, date).then(r => {
       if (live) setSlots(r.data.data.booked_slots);
     }).catch(e => { if (live) setError(message(e)); });
     return () => { live = false; };
@@ -81,7 +102,7 @@ function BookingForm() {
     setInstruments(null); setQuantities({});
     if (!date || !start || !end || end <= start) return;
     let live = true;
-    getAll<Instrument>("/user/instruments/available", { date, start_time: start, end_time: end }).then(items => {
+    instrumentsApi.available<Instrument>(date, start, end).then(items => {
       if (live) setInstruments(items);
     }).catch(e => { if (live) setError(message(e)); });
     return () => { live = false; };
@@ -102,7 +123,7 @@ function BookingForm() {
       };
       const trimmedNotes = notes.trim();
       if (trimmedNotes) payload.notes = trimmedNotes;
-      const response = await api.post("/user/bookings", payload);
+      const response = await bookingsApi.create(payload);
       setSuccess(response.data.data);
     } catch (e) { setError(message(e)); setRevision(value => value + 1); }
     finally { setPending(false); }
@@ -135,18 +156,18 @@ function BookingList() {
   const [pending, setPending] = useState<number | null>(null);
   const [selected, setSelected] = useState<Booking | null>(null);
   const [detailsPending, setDetailsPending] = useState<number | null>(null);
-  async function load() { try { setItems(await getAll<Booking>("/user/bookings")); } catch (e) { setError(message(e)); } }
+  async function load() { try { setItems(await bookingsApi.list<Booking>()); } catch (e) { setError(message(e)); } }
   useEffect(() => { void load(); }, []);
   async function showDetails(id: number) {
     setDetailsPending(id); setError("");
-    try { const response = await api.get("/user/bookings/" + id); setSelected(response.data.data); }
+    try { const response = await bookingsApi.detail(id); setSelected(response.data.data); }
     catch (e) { setError(message(e)); }
     finally { setDetailsPending(null); }
   }
   async function cancel(id: number) {
     if (!window.confirm("Cancel this booking?")) return;
     setPending(id); setError("");
-    try { await api.patch("/user/bookings/" + id + "/cancel", {}); if (selected?.id === id) setSelected(null); await load(); }
+    try { await bookingsApi.cancel(id); if (selected?.id === id) setSelected(null); await load(); }
     catch (e) { setError(message(e)); }
     finally { setPending(null); }
   }

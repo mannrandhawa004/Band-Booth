@@ -1,5 +1,9 @@
 ﻿import { useEffect, useState, type FormEvent } from "react";
-import { api, getAll, message } from "../utils/api";
+import { message } from "../utils/api";
+import { roomsApi } from "../api/rooms";
+import { instrumentsApi } from "../api/instruments";
+import { bookingsApi } from "../api/bookings";
+import { settingsApi } from "../api/settings";
 import "./BookingWorkspace.css";
 import "./LiveAdmin.css";
 
@@ -35,11 +39,11 @@ function Bookings() {
     const params: Record<string, string> = {};
     if (nextFilter.date) params.date = nextFilter.date;
     if (nextFilter.status) params.status = nextFilter.status;
-    setItems(await getAll<Booking>("/admin/bookings", params));
+    setItems(await bookingsApi.adminList<Booking>(params));
   }
   useEffect(() => {
     let active = true;
-    Promise.all([getAll<Item>("/admin/rooms"), getAll<Item>("/admin/instruments")])
+    Promise.all([roomsApi.adminList<Item>(), instrumentsApi.adminList<Item>()])
       .then(([roomList, instrumentList]) => { if (active) { setRooms(roomList); setInstruments(instrumentList); } })
       .catch(e => { if (active) setError(message(e)); });
     return () => { active = false; };
@@ -49,12 +53,12 @@ function Bookings() {
     const params: Record<string, string> = {};
     if (filter.date) params.date = filter.date;
     if (filter.status) params.status = filter.status;
-    getAll<Booking>("/admin/bookings", params)
+    bookingsApi.adminList<Booking>(params)
       .then(bookings => { if (active) setItems(bookings); })
       .catch(e => { if (active) setError(message(e)); });
     return () => { active = false; };
   }, [filter.date, filter.status]);
-  async function detail(id: number) { setError(""); try { const r = await api.get("/admin/bookings/" + id); setSelected(r.data.data); } catch (e) { setError(message(e)); } }
+  async function detail(id: number) { setError(""); try { const r = await bookingsApi.adminDetail(id); setSelected(r.data.data); } catch (e) { setError(message(e)); } }
   async function create(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
@@ -68,7 +72,7 @@ function Bookings() {
         instruments: Object.entries(quantities).filter(([, q]) => q > 0).map(([id, q]) => ({ instrument_id: Number(id), quantity: q })),
       };
       if (draft.user_id) payload.user_id = Number(draft.user_id);
-      await api.post("/admin/bookings", payload);
+      await bookingsApi.adminCreate(payload);
       setNotice("Booking created.");
       setQuantities({});
       setDraft(d => ({ ...d, user_id: "", booking_date: "", notes: "" }));
@@ -84,7 +88,7 @@ function Bookings() {
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      await api.patch("/admin/bookings/" + id + "/status", { status, ...(status === "cancelled" ? { cancellation_reason: reason } : {}) });
+      await bookingsApi.setStatus(id, { status, ...(status === "cancelled" ? { cancellation_reason: reason } : {}) });
       setNotice("Booking updated.");
       await load(filter);
       if (selected?.id === id) await detail(id);
@@ -113,12 +117,12 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
   const [busy, setBusy] = useState(false);
   const [slot, setSlot] = useState({ date: "", start_time: "10:00", end_time: "13:00" });
   const [slotMode, setSlotMode] = useState(false);
-  async function load(params: Record<string, string> = {}) { setItems(await getAll<Item>("/admin/" + kind, params)); }
+  async function load(params: Record<string, string> = {}) { setItems(await (kind === "rooms" ? roomsApi : instrumentsApi).adminList<Item>(params)); }
   useEffect(() => { load().catch(e => setError(message(e))); }, [kind]);
-  async function edit(id: number) { setError(""); try { const r = await api.get("/admin/" + kind + "/" + id); const item = r.data.data; setEditing(id); setDraft(Object.fromEntries(fields[kind].map(key => [key, item[key] == null ? "" : String(item[key])]))); } catch (e) { setError(message(e)); } }
-  async function save(e: FormEvent) { e.preventDefault(); setBusy(true); setError(""); setNotice(""); try { const payload: Record<string, string | number | null> = {}; for (const key of fields[kind]) { const value = draft[key] ?? ""; if (numeric.has(key)) { if (value !== "") payload[key] = Number(value); else if (editing !== null && (key === "hourly_rate" || key === "capacity")) payload[key] = null; } else if (value !== "" || (editing !== null && key !== "category")) payload[key] = value; } if (editing === null) await api.post("/admin/" + kind, payload); else await api.put("/admin/" + kind + "/" + editing, payload); setEditing(null); setDraft({ status: "active", pricing_mode: "flat_session" }); setNotice("Changes saved."); setSlotMode(false); await load(); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
-  async function remove(item: Item) { if (!window.confirm("Delete " + item.name + "?")) return; setBusy(true); setError(""); try { await api.delete("/admin/" + kind + "/" + item.id); setNotice("Deleted successfully."); await load(); } catch (e) { setError(message(e)); } finally { setBusy(false); } }
-  async function adjust(item: Item) { const value = window.prompt("New total quantity", String(item.total_quantity ?? 0)); if (value === null) return; const maintenance = window.prompt("Quantity in maintenance", String(item.maintenance_quantity ?? 0)); if (maintenance === null) return; if (!/^\d+$/.test(value) || !/^\d+$/.test(maintenance)) { setError("Enter whole, non-negative quantities."); return; } setBusy(true); setError(""); try { await api.patch("/admin/instruments/" + item.id + "/stock", { total_quantity: Number(value), maintenance_quantity: Number(maintenance) }); setNotice("Stock updated."); await load(slotMode ? slot : {}); } catch (e) { setError(message(e)); } finally { setBusy(false); } }
+  async function edit(id: number) { setError(""); try { const r = await (kind === "rooms" ? roomsApi : instrumentsApi).adminDetail(id); const item = r.data.data; setEditing(id); setDraft(Object.fromEntries(fields[kind].map(key => [key, item[key] == null ? "" : String(item[key])]))); } catch (e) { setError(message(e)); } }
+  async function save(e: FormEvent) { e.preventDefault(); setBusy(true); setError(""); setNotice(""); try { const payload: Record<string, string | number | null> = {}; for (const key of fields[kind]) { const value = draft[key] ?? ""; if (numeric.has(key)) { if (value !== "") payload[key] = Number(value); else if (editing !== null && (key === "hourly_rate" || key === "capacity")) payload[key] = null; } else if (value !== "" || (editing !== null && key !== "category")) payload[key] = value; } if (editing === null) await (kind === "rooms" ? roomsApi : instrumentsApi).create(payload); else await (kind === "rooms" ? roomsApi : instrumentsApi).update(editing, payload); setEditing(null); setDraft({ status: "active", pricing_mode: "flat_session" }); setNotice("Changes saved."); setSlotMode(false); await load(); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
+  async function remove(item: Item) { if (!window.confirm("Delete " + item.name + "?")) return; setBusy(true); setError(""); try { await (kind === "rooms" ? roomsApi : instrumentsApi).remove(item.id); setNotice("Deleted successfully."); await load(); } catch (e) { setError(message(e)); } finally { setBusy(false); } }
+  async function adjust(item: Item) { const value = window.prompt("New total quantity", String(item.total_quantity ?? 0)); if (value === null) return; const maintenance = window.prompt("Quantity in maintenance", String(item.maintenance_quantity ?? 0)); if (maintenance === null) return; if (!/^\d+$/.test(value) || !/^\d+$/.test(maintenance)) { setError("Enter whole, non-negative quantities."); return; } setBusy(true); setError(""); try { await instrumentsApi.stock(item.id, { total_quantity: Number(value), maintenance_quantity: Number(maintenance) }); setNotice("Stock updated."); await load(slotMode ? slot : {}); } catch (e) { setError(message(e)); } finally { setBusy(false); } }
   async function inspectSlot(e: FormEvent) { e.preventDefault(); setError(""); try { await load(slot); setSlotMode(true); } catch (err) { setError(message(err)); } }
   return <><Feedback error={error} notice={notice} /><div className="live-columns"><div><div className="live-section-head"><div><h2>{kind === "rooms" ? "Rooms" : "Instruments"}</h2><p>Manage your {kind === "rooms" ? "rehearsal spaces" : "equipment inventory"}.</p></div></div>
   {kind === "instruments" && <form className="live-filters" onSubmit={inspectSlot}><label>Slot date<input required type="date" value={slot.date} onChange={e => setSlot({ ...slot, date: e.target.value })} /></label><label>Start<input required type="time" step="3600" value={slot.start_time} onChange={e => setSlot({ ...slot, start_time: e.target.value })} /></label><label>End<input required type="time" step="3600" value={slot.end_time} onChange={e => setSlot({ ...slot, end_time: e.target.value })} /></label><button className="live-secondary">Check availability</button>{slotMode && <button type="button" className="live-link" onClick={() => { setSlotMode(false); void load(); }}>Clear</button>}</form>}
@@ -133,11 +137,11 @@ function SettingsPanel() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  async function load() { const r = await api.get("/admin/settings"); setSettings(r.data.data.map); setItems(r.data.data.items); }
+  async function load() { const r = await settingsApi.admin(); setSettings(r.data.data.map); setItems(r.data.data.items); }
   useEffect(() => { load().catch(e => setError(message(e))); }, []);
-  async function save(e: FormEvent) { e.preventDefault(); if (!settings) return; setBusy(true); setError(""); try { await api.put("/admin/settings", { is_user_panel_visible: settings.is_user_panel_visible, is_fixed_hours: settings.is_fixed_hours, fixed_booking_hours: settings.fixed_booking_hours }); await load(); setNotice("Booking settings saved."); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
-  async function saveCustom(e: FormEvent) { e.preventDefault(); setBusy(true); setError(""); try { let value: unknown = draft.value; if (draft.value_type === "boolean") { if (!["true", "false"].includes(draft.value)) throw new Error("Enter true or false."); value = draft.value === "true"; } if (draft.value_type === "number") { value = Number(draft.value); if (!draft.value.trim() || !Number.isFinite(value)) throw new Error("Enter a valid number."); } if (draft.value_type === "json") value = JSON.parse(draft.value); await api.post("/admin/settings", { ...draft, value }); await load(); setDraft({ setting_key: "", value: "", value_type: "string", description: "", is_public: true }); setNotice("Setting saved."); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
-  async function remove(key: string) { if (!window.confirm("Delete setting " + key + "?")) return; setBusy(true); setError(""); try { await api.delete("/admin/settings/" + encodeURIComponent(key)); await load(); setNotice("Setting deleted."); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
+  async function save(e: FormEvent) { e.preventDefault(); if (!settings) return; setBusy(true); setError(""); try { await settingsApi.update( { is_user_panel_visible: settings.is_user_panel_visible, is_fixed_hours: settings.is_fixed_hours, fixed_booking_hours: settings.fixed_booking_hours }); await load(); setNotice("Booking settings saved."); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
+  async function saveCustom(e: FormEvent) { e.preventDefault(); setBusy(true); setError(""); try { let value: unknown = draft.value; if (draft.value_type === "boolean") { if (!["true", "false"].includes(draft.value)) throw new Error("Enter true or false."); value = draft.value === "true"; } if (draft.value_type === "number") { value = Number(draft.value); if (!draft.value.trim() || !Number.isFinite(value)) throw new Error("Enter a valid number."); } if (draft.value_type === "json") value = JSON.parse(draft.value); await settingsApi.upsert( { ...draft, value }); await load(); setDraft({ setting_key: "", value: "", value_type: "string", description: "", is_public: true }); setNotice("Setting saved."); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
+  async function remove(key: string) { if (!window.confirm("Delete setting " + key + "?")) return; setBusy(true); setError(""); try { await settingsApi.remove(key); await load(); setNotice("Setting deleted."); } catch (err) { setError(message(err)); } finally { setBusy(false); } }
   const core = ["is_user_panel_visible", "is_fixed_hours", "fixed_booking_hours"];
   return <><Feedback error={error} notice={notice} /><div className="live-columns"><div><div className="live-section-head"><div><h2>Booking settings</h2><p>Control customer access and session duration.</p></div></div>{!settings && !error && <p>Loading settings…</p>}{settings && <form className="live-card live-form" onSubmit={save}><label className="live-check"><input type="checkbox" checked={settings.is_user_panel_visible} onChange={e => setSettings({ ...settings, is_user_panel_visible: e.target.checked })} /> Enable customer bookings</label><label className="live-check"><input type="checkbox" checked={settings.is_fixed_hours} onChange={e => setSettings({ ...settings, is_fixed_hours: e.target.checked })} /> Require a fixed duration</label><label>Fixed duration in hours<input type="number" min="1" max="24" required value={settings.fixed_booking_hours} onChange={e => setSettings({ ...settings, fixed_booking_hours: Number(e.target.value) })} /></label><button className="live-primary" disabled={busy}>Save settings</button></form>}<h2>Custom settings</h2>{items.filter(i => !core.includes(i.setting_key)).map(i => <article className="live-card" key={i.setting_key}><div className="live-card-heading"><h3>{i.setting_key}</h3><span className="live-status">{i.is_public ? "Public" : "Private"}</span></div><p>{JSON.stringify(i.value)}</p><p className="live-muted">{i.description}</p><div className="live-card-actions"><button className="live-secondary" onClick={() => setDraft({ setting_key: i.setting_key, value: i.value_type === "json" ? JSON.stringify(i.value) : String(i.value), value_type: i.value_type, description: i.description || "", is_public: Boolean(i.is_public) })}>Edit</button><button className="live-link danger" disabled={busy} onClick={() => void remove(i.setting_key)}>Delete</button></div></article>)}</div>
   <aside className="live-panel"><h2>Custom setting</h2><p className="live-muted">Create or update a setting by key.</p><form className="live-form" onSubmit={saveCustom}><label>Key<input required pattern="[a-z][a-z0-9_]{1,99}" value={draft.setting_key} onChange={e => setDraft({ ...draft, setting_key: e.target.value })} /></label><label>Type<select value={draft.value_type} onChange={e => setDraft({ ...draft, value_type: e.target.value })}>{["string", "number", "boolean", "json"].map(v => <option key={v}>{v}</option>)}</select></label><label>Value<textarea required value={draft.value} onChange={e => setDraft({ ...draft, value: e.target.value })} /></label><label>Description<input value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></label><label className="live-check"><input type="checkbox" checked={draft.is_public} onChange={e => setDraft({ ...draft, is_public: e.target.checked })} /> Public</label><button className="live-primary" disabled={busy}>Save setting</button></form></aside></div></>;
