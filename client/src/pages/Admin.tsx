@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, LogOut, Shapes, ShieldCheck } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
-import { AdminDashboard } from "./BookingWorkspace";
+import LiveAdmin from "./LiveAdmin";
 import FooterAdmin from "./FooterAdmin";
 import { signOutAuth, useAccountUser } from "../utils/auth";
 
@@ -96,7 +96,7 @@ export default function AdminPage() {
         aria-labelledby="admin-tab-bookings"
         hidden={tab !== "bookings"}
       >
-        {tab === "bookings" && <AdminDashboard />}
+        {tab === "bookings" && <LiveAdmin />}
       </div>
       <div
         id="admin-panel-footer"

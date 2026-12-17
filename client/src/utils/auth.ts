@@ -13,7 +13,7 @@ type BackendUser = {
 type AuthUser = BackendUser & { name: string };
 
 type BackendSession = { token: string; user: BackendUser };
-type Session = { user: AuthUser };
+type Session = { user: AuthUser; token: string };
 
 type ApiResponse<T = unknown> = {
   success: boolean;
@@ -90,7 +90,7 @@ function openBackendSession(session: BackendSession | undefined, expectedRole?: 
   const profile = { ...user, name: user.email.split("@")[0] };
   updateStoredSession({ token, user });
   checkExpiry();
-  setSession({ user: profile });
+  setSession({ user: profile, token });
   return profile;
 }
 
@@ -108,6 +108,10 @@ async function post<T = unknown>(path: string, body: object) {
     }
     throw new AuthError(error.response.data?.message || "We couldn't complete that request. Please try again.");
   }
+}
+
+export function getAuthToken() {
+  return currentSession?.token ?? null;
 }
 
 export async function sendSignupOtp(email: string) {
