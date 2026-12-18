@@ -1,110 +1,323 @@
-﻿import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowUpRight, CalendarDays, Check, Clock3, MapPin, ShieldCheck, X } from "lucide-react";
 import { message } from "../utils/api";
 import { roomsApi } from "../api/rooms";
 import { instrumentsApi } from "../api/instruments";
 import { bookingsApi } from "../api/bookings";
 import { settingsApi } from "../api/settings";
-import { useAccountUser } from "../utils/auth";
+import { useAccountUser, useAuthSession } from "../utils/auth";
+import { ROOMS } from "../data";
 import "./BookingWorkspace.css";
 
-type Settings = {
-  is_user_panel_visible: boolean;
-  is_fixed_hours: boolean;
-  fixed_booking_hours: number;
-  studio_timezone: string;
+type Settings = Record<string, unknown> & {
+  is_user_panel_visible?: boolean | string;
+  is_fixed_hours?: boolean | string;
+  fixed_booking_hours?: number | string;
+  studio_timezone?: string;
 };
 type Room = {
   id: number;
   slug?: string;
   name: string;
-  dimensions: string;
+  dimensions?: string | null;
+  capacity?: number | null;
   description?: string | null;
   included_equipment?: string | null;
-  day_price?: string;
-  night_weekend_price?: string;
-  pricing_mode?: string;
-  hourly_rate?: string | null;
+  day_price?: string | number | null;
+  night_weekend_price?: string | number | null;
+  hourly_rate?: string | number | null;
+  pricing_mode?: string | null;
+  status?: string;
 };
-type CatalogInstrument = { id: number; name: string; category?: string; description?: string; price: string };
-type Instrument = { id: number; name: string; available_quantity: number; price: string };
-type Slot = { start_time: string; end_time: string; status?: string; id?: number };
+type CatalogInstrument = {
+  id: number;
+  name: string;
+  category?: string | null;
+  description?: string | null;
+  price: string | number;
+  total_quantity?: number;
+  maintenance_quantity?: number;
+  usable_quantity?: number;
+  status?: string;
+};
+type AvailableInstrument = CatalogInstrument & {
+  available_quantity: number;
+  booked_quantity?: number;
+};
+type BookedSlot = { start_time: string; end_time: string; duration_hours?: number };
+type Availability = {
+  booking_rules?: {
+    studio_timezone?: string;
+    is_user_panel_visible?: boolean | string;
+    is_fixed_hours?: boolean | string;
+    fixed_booking_hours?: number | string;
+  };
+  booked_slots: BookedSlot[];
+  loading?: boolean;
+  error?: string;
+};
+type Session = {
+  id: string;
+  name: string;
+  label: string;
+  start: string;
+  end: string;
+  startHour: number;
+  endHour: number;
+  duration: number;
+};
+type Selection = { roomId: number; date: string; session: Session };
+type SlotState = {
+  available: boolean;
+  kind: "available" | "booked" | "past" | "loading" | "error";
+  label: string;
+  hint: string;
+  reason: string | null;
+  price: number;
+};
 type Booking = {
   id: number;
   booking_code: string;
+  user_id?: number;
+  user_email?: string;
+  room_id?: number;
   room_name: string;
+  room_dimensions?: string | null;
   booking_date: string;
   start_time: string;
   end_time: string;
-  status: string;
+  duration_hours?: number;
+  room_price?: number | string;
+  instruments_price?: number | string;
   total_price: number | string;
+  status: string;
   notes?: string | null;
-  instruments?: { instrument_id: number; name: string; quantity: number }[];
+  cancelled_by?: string | null;
+  cancellation_reason?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  instruments?: { instrument_id: number; name: string; category?: string | null; quantity: number; unit_price?: number }[];
 };
+type Step = "board" | "details" | "payment" | "confirmation";
+type CalendarView = "Day" | "Month";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const toTime = (h: number) => `${pad2(h)}:00`;
-const toLabel = (t: string) => t.slice(0, 5);
-const hourOf = (t: string) => Number(t.slice(0, 2));
-const money = (n: number) => `${n.toFixed(2)} AUD`;
+const time = (h: number) => `${pad2(h)}:00:00`;
+const label = (t: string) => String(t || "").slice(0, 5);
+const hourOf = (t: string) => Number(String(t || "").slice(0, 2));
+const money = (n: number) => `$${Number(n || 0).toFixed(2)}`;
+const HOLD_MINUTES = 10;
+const BOOKING_WINDOW_DAYS = 28;
 
-function todayIn(timeZone: string) {
+function asBool(value: unknown) {
+  return value === true || value === "true" || value === 1 || value === "1";
+}
+function asNumber(value: unknown, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+function zoneToday(tz: string) {
   try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
   } catch {
     return new Date().toISOString().slice(0, 10);
   }
 }
-function currentHourIn(timeZone: string) {
+function zoneHour(tz: string) {
   try {
-    const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
-    return Number(parts.find(p => p.type === "hour")?.value || "0");
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date());
+    return Number(parts.find((part) => part.type === "hour")?.value || 0);
   } catch {
     return new Date().getHours();
   }
 }
-function addDays(dateStr: string, days: number) {
-  const d = new Date(dateStr + "T12:00:00Z");
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+function addDays(date: string, days: number) {
+  const value = new Date(`${date}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
 }
-function niceDate(dateStr: string) {
-  if (!dateStr) return "Choose a date";
-  const d = new Date(dateStr + "T12:00:00Z");
-  return d.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+function niceDate(date: string) {
+  if (!date) return "Choose a date";
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-AU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
-function overlaps(startA: string, endA: string, startB: string, endB: string) {
-  return startA < endB && endA > startB;
+function shortDate(date: string) {
+  if (!date) return "Choose a date";
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-AU", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 }
-function estimateRoomPrice(room: Room, date: string, start: string, end: string) {
-  const startHour = hourOf(start);
-  const endHour = hourOf(end);
-  const duration = Math.max(0, endHour - startHour);
-  if (!date || duration <= 0) return 0;
-  if (room.pricing_mode === "hourly" && room.hourly_rate != null) return Number(room.hourly_rate) * duration;
-  const [y, m, d] = date.split("-").map(Number);
-  const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-  const isNight = startHour >= 17 || endHour > 17;
-  const price = isWeekend || isNight ? room.night_weekend_price : room.day_price;
-  return Number(price || 0);
+function compactDate(date: string) {
+  if (!date) return "";
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 }
-function roomPriceLabel(room: Room) {
-  if (room.pricing_mode === "hourly" && room.hourly_rate != null) return `${money(Number(room.hourly_rate))} / hour`;
-  const day = room.day_price != null ? money(Number(room.day_price)) : null;
-  const night = room.night_weekend_price != null ? money(Number(room.night_weekend_price)) : null;
-  if (day && night) return `Day ${day} · Night/Weekend ${night}`;
-  return day || night || "Price on request";
+function weekday(date: string) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-AU", {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+}
+function formatDateTime(value: string | undefined, tz: string) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-AU", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: tz,
+  });
+}
+function overlaps(aStart: string, aEnd: string, bStart: string, bEnd: string) {
+  return aStart < bEnd && aEnd > bStart;
+}
+function roomPrice(room: Room | null, date: string, startHour: number, endHour: number) {
+  if (!room || !date || endHour <= startHour) return 0;
+  if (room.pricing_mode === "hourly" && room.hourly_rate != null) {
+    return Number((Number(room.hourly_rate) * (endHour - startHour)).toFixed(2));
+  }
+  const [year, month, day] = date.split("-").map(Number);
+  const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const weekend = dayOfWeek === 0 || dayOfWeek === 6;
+  const night = startHour >= 17 || endHour > 17;
+  return Number(Number(weekend || night ? room.night_weekend_price || 0 : room.day_price || 0).toFixed(2));
+}
+function roomRateText(room: Room) {
+  if (room.pricing_mode === "hourly" && room.hourly_rate != null) {
+    return `${money(Number(room.hourly_rate))} per hour`;
+  }
+  if (room.day_price != null && room.night_weekend_price != null) {
+    return `${money(Number(room.day_price))} weekday day · ${money(Number(room.night_weekend_price))} night/weekend`;
+  }
+  return "Price confirmed at booking";
+}
+function roomVisual(room: Room) {
+  return ROOMS.find((item) =>
+    room.slug === item.id ||
+    room.slug === `${item.id}-room` ||
+    room.name.trim().toLowerCase() === item.name.trim().toLowerCase(),
+  );
+}
+function statusClass(status: string) {
+  const value = String(status || "").toLowerCase();
+  if (value === "confirmed") return "bw-pill-confirmed";
+  if (["cancelled", "refunded"].includes(value)) return "bw-pill-cancelled";
+  if (value === "pending") return "bw-pill-blocked";
+  return "";
+}
+function makeSession(id: string, name: string, startHour: number, endHour: number): Session | null {
+  if (endHour <= startHour || endHour > 24) return null;
+  const start = time(startHour);
+  const end = time(endHour);
+  return {
+    id,
+    name,
+    start,
+    end,
+    startHour,
+    endHour,
+    duration: endHour - startHour,
+    label: `${label(start)} – ${label(end)}`,
+  };
+}
+function buildSessions(fixed: boolean, fixedHours: number): Session[] {
+  const duration = Math.min(24, Math.max(1, Math.round(fixedHours)));
+  const definitions = [
+    { id: "day", name: "Day session", start: 10 },
+    { id: "night", name: "Night session", start: 17 },
+  ];
+  return definitions
+    .map((item) => makeSession(item.id, item.name, item.start, item.start + (fixed ? duration : 6)))
+    .filter((session): session is Session => session !== null);
+}
+function slotState(
+  room: Room,
+  session: Session,
+  date: string,
+  availability: Availability | undefined,
+  today: string,
+  currentHour: number,
+): SlotState {
+  const price = roomPrice(room, date, session.startHour, session.endHour);
+  if (!availability || availability.loading) {
+    return { available: false, kind: "loading", label: "Checking", hint: "Checking availability", reason: null, price };
+  }
+  if (availability.error) {
+    return { available: false, kind: "error", label: "Unavailable", hint: "Unable to check availability", reason: availability.error, price };
+  }
+  const past = date < today || (date === today && session.startHour <= currentHour);
+  if (past) {
+    return { available: false, kind: "past", label: "Past", hint: "Already started", reason: "This time has already started", price };
+  }
+  const booked = (availability.booked_slots || []).some((slot) =>
+    overlaps(session.start, session.end, slot.start_time, slot.end_time),
+  );
+  if (booked) {
+    return { available: false, kind: "booked", label: "Booked", hint: "Already booked", reason: "This session is already booked", price };
+  }
+  return { available: true, kind: "available", label: "Available", hint: "Tap to select", reason: null, price };
+}
+function groupInstruments(items: AvailableInstrument[]) {
+  const groups = new Map<string, AvailableInstrument[]>();
+  items.forEach((item) => {
+    const key = item.category || "Other";
+    groups.set(key, [...(groups.get(key) || []), item]);
+  });
+  return Array.from(groups.entries()).sort(([a], [b]) => a.localeCompare(b));
+}
+function mergeAvailability(previous: Record<string, Availability>, entries: Array<[string, Availability]>) {
+  const next = { ...previous };
+  entries.forEach(([key, value]) => {
+    next[key] = value;
+  });
+  return next;
 }
 
-function Shell({ title, subtitle, active = "book", children }: { title: string; subtitle?: string; active?: "book" | "bookings"; children: ReactNode }) {
+function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="bw-modal" onCancel={close} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+      <header><h2>{title}</h2><button aria-label="Close dialog" onClick={close}>×</button></header>
+      {children}
+    </dialog>
+  );
+}
+
+function Shell({ title, subtitle, active = "book", children }: { title: string; subtitle: string; active?: "book" | "bookings"; children: ReactNode }) {
   return (
     <section className="bw page-width">
       <div className="bw-heading">
         <div>
           <p className="bw-eyebrow">THE BAND BOOTH / REHEARSALS</p>
           <h1>{title}</h1>
-          {subtitle && <p>{subtitle}</p>}
+          <p>{subtitle}</p>
         </div>
         <nav>
           <Link to="/book" aria-current={active === "book" ? "page" : undefined}>Book a session</Link>
@@ -127,175 +340,393 @@ function Access({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function SlotStatusPill({ slot, selected }: { slot: SlotState; selected?: boolean }) {
+  if (selected) {
+    return <span className="bw-status-pill is-selected-pill"><Check size={13} aria-hidden="true" /> Selected</span>;
+  }
+  if (slot.available) {
+    return <span className="bw-status-pill is-available-pill"><span className="bw-status-dot" aria-hidden="true" /> Available</span>;
+  }
+  return (
+    <span className={`bw-status-pill is-unavailable-pill is-${slot.kind}`}>
+      <X size={12} aria-hidden="true" /> {slot.label}
+    </span>
+  );
+}
+
+function SessionSummary({
+  roomName,
+  roomMeta,
+  date,
+  time: timeLabel,
+  roomPrice: roomAmount,
+  instrumentTotal,
+  total,
+  totalLabel = "Estimated total",
+  code,
+  status,
+}: {
+  roomName: string;
+  roomMeta?: string | null;
+  date: string;
+  time: string;
+  roomPrice: number;
+  instrumentTotal: number;
+  total: number;
+  totalLabel?: string;
+  code?: string;
+  status?: string;
+}) {
+  return (
+    <div className="bw-summary">
+      <strong>{roomName}</strong>
+      {roomMeta && <small className="bw-muted">{roomMeta}</small>}
+      <span>{shortDate(date)} · {timeLabel}</span>
+      {code && <span>Reference <b>{code}</b></span>}
+      <span>Room session <b>{money(roomAmount)}</b></span>
+      {instrumentTotal > 0 && <span>Instruments <b>{money(instrumentTotal)}</b></span>}
+      <span>{status && <>Status <b style={{ textTransform: "capitalize" }}>{status}</b></>}</span>
+      <span>{totalLabel} <b>{money(total)} AUD</b></span>
+    </div>
+  );
+}
+
+function SlotCard({
+  session,
+  slot,
+  selected,
+  timezone,
+  rateLabel,
+  onSelect,
+}: {
+  session: Session;
+  slot: SlotState;
+  selected: boolean;
+  timezone: string;
+  rateLabel: string;
+  onSelect: () => void;
+}) {
+  const className = [
+    "bw-slot",
+    selected ? "is-selected bw-slot--selected" : slot.available ? "bw-slot--available" : `bw-slot--unavailable is-${slot.kind}`,
+  ].join(" ");
+  return (
+    <button
+      className={className}
+      disabled={!slot.available}
+      aria-pressed={selected}
+      data-state={selected ? "selected" : slot.kind}
+      aria-label={`${session.name} ${session.label}, ${selected ? "selected" : slot.available ? `available, ${money(slot.price)}. Tap to select` : `${slot.label}. ${slot.reason || ""}`}`}
+      onClick={onSelect}
+    >
+      <span className="bw-slot-top"><strong>{session.name}</strong><SlotStatusPill slot={slot} selected={selected} /></span>
+      <span className="bw-slot-time">{session.label}</span>
+      <span className="bw-slot-bottom">
+        <span className="bw-slot-price">{money(slot.price)}</span>
+        <span className="bw-slot-cta">{selected ? "Ready to book →" : slot.available ? "Tap to select →" : slot.hint}</span>
+      </span>
+      <small><strong>{rateLabel}</strong> · {session.duration}-hour session · {timezone}</small>
+    </button>
+  );
+}
+
 export function BookingPage() {
   return (
-    <Shell title="Book a session" subtitle="Pick a room, choose a time, and confirm your booking in a few steps.">
-      <Access><BookingForm /></Access>
+    <Shell title="Make room for music." subtitle="Choose a room and a time. Live availability, pricing and instruments come from the studio.">
+      <Access><BookingWorkspace /></Access>
     </Shell>
   );
 }
 
-function BookingForm() {
-  const [search, setSearch] = useSearchParams();
-  const requestedRoom = search.get("room");
-  const requestedDate = search.get("date") || "";
+function BookingWorkspace() {
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const sessionUser = useAuthSession();
+  const initialRoom = useRef(params.get("room"));
+  const initialDate = useRef(params.get("date"));
+  const initialSession = useRef(params.get("session"));
+  const autoSelected = useRef(false);
 
   const [settings, setSettings] = useState<Settings | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [catalog, setCatalog] = useState<CatalogInstrument[]>([]);
-  const [roomId, setRoomId] = useState("");
-  const [roomDetails, setRoomDetails] = useState<Room | null>(null);
-  const [date, setDate] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : "");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [bookedSlots, setBookedSlots] = useState<Slot[] | null>(null);
-  const [instruments, setInstruments] = useState<Instrument[] | null>(null);
+  const [date, setDate] = useState(() => /^\d{4}-\d{2}-\d{2}$/.test(initialDate.current || "") ? initialDate.current! : "");
+  const [filter, setFilter] = useState(initialRoom.current || "");
+  const [view, setView] = useState<CalendarView>("Day");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [availability, setAvailability] = useState<Record<string, Availability>>({});
+  const [monthFetching, setMonthFetching] = useState(false);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [step, setStep] = useState<Step>("board");
+  const [error, setError] = useState("");
+  const [infoRoom, setInfoRoom] = useState<Room | null>(null);
+  const [instruments, setInstruments] = useState<AvailableInstrument[] | null>(null);
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [notes, setNotes] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState<Booking | null>(null);
   const [pending, setPending] = useState(false);
-  const [loadingSlots, setLoadingSlots] = useState(false);
-  const [loadingInstruments, setLoadingInstruments] = useState(false);
+  const [confirmation, setConfirmation] = useState<Booking | null>(null);
+  const [holdExpiresAt, setHoldExpiresAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
   const [revision, setRevision] = useState(0);
+  const availabilityRef = useRef(availability);
+  availabilityRef.current = availability;
+  const firstRevision = useRef(true);
+  const monthRun = useRef(0);
 
-  const tz = settings?.studio_timezone || "Australia/Melbourne";
-  const studioToday = useMemo(() => todayIn(tz), [tz]);
-  const studioHour = useMemo(() => currentHourIn(tz), [tz]);
-  const fixed = Boolean(settings?.is_fixed_hours);
-  const fixedHours = Math.max(1, Number(settings?.fixed_booking_hours || 6));
-  const selectedRoom = useMemo(() => rooms.find(r => String(r.id) === roomId) || roomDetails || null, [rooms, roomDetails, roomId]);
+  const timezone = settings?.studio_timezone || "Australia/Melbourne";
+  const today = useMemo(() => zoneToday(timezone), [timezone]);
+  const currentHour = useMemo(() => zoneHour(timezone), [timezone]);
+  const fixed = asBool(settings?.is_fixed_hours);
+  const fixedHours = asNumber(settings?.fixed_booking_hours, 6);
+  const maxDate = useMemo(() => addDays(today, BOOKING_WINDOW_DAYS), [today]);
+  const sessions = useMemo(() => buildSessions(fixed, fixedHours), [fixed, fixedHours]);
+  const monthDays = useMemo(() => Array.from({ length: BOOKING_WINDOW_DAYS + 1 }, (_, index) => addDays(today, index)), [today]);
+  const shownRooms = useMemo(
+    () => (filter ? rooms.filter((room) => String(room.id) === filter || room.slug === filter) : rooms),
+    [rooms, filter],
+  );
+  const selectedRoom = useMemo(
+    () => rooms.find((room) => room.id === selection?.roomId) || null,
+    [rooms, selection?.roomId],
+  );
+  const selectedAvailability = selection ? availability[`${selection.roomId}|${selection.date}`] : undefined;
 
   useEffect(() => {
     let live = true;
-    Promise.all([settingsApi.user(), roomsApi.list<Room>(), instrumentsApi.list<CatalogInstrument>()])
-      .then(([settingsRes, list, catalogItems]) => {
+    Promise.all([settingsApi.user(), roomsApi.list<Room>()])
+      .then(([settingsResponse, roomList]) => {
         if (!live) return;
-        const s = settingsRes.data.data as Settings;
-        setSettings(s);
-        setRooms(list);
-        setCatalog(catalogItems);
-        const match = list.find(item => String(item.id) === requestedRoom || item.slug === requestedRoom || item.slug === requestedRoom + "-room");
-        if (match) setRoomId(String(match.id));
-        else if (list.length === 1) setRoomId(String(list[0].id));
-        if (!date) setDate(todayIn(s.studio_timezone || "Australia/Melbourne"));
+        const nextSettings = (settingsResponse.data.data || {}) as Settings;
+        setSettings(nextSettings);
+        setRooms(roomList);
+        const requestedRoom = initialRoom.current;
+        const matched = roomList.find((room) => String(room.id) === requestedRoom || room.slug === requestedRoom);
+        if (matched) setFilter(String(matched.id));
+        if (!date) setDate(zoneToday(nextSettings.studio_timezone || "Australia/Melbourne"));
+        if (!nextSettings.is_user_panel_visible) setError("User bookings are currently unavailable. Please contact the studio.");
       })
-      .catch(e => { if (live) setError(message(e)); });
+      .catch((cause) => { if (live) setError(message(cause)); });
     return () => { live = false; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestedRoom]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    setRoomDetails(null);
-    if (!roomId) return;
-    let live = true;
-    roomsApi.detail(roomId)
-      .then(response => { if (live) setRoomDetails(response.data.data); })
-      .catch(e => { if (live) setError(message(e)); });
-    return () => { live = false; };
-  }, [roomId]);
-
-  useEffect(() => {
-    if (!roomId) return;
-    const next = new URLSearchParams(search);
-    next.set("room", roomId);
+    const next = new URLSearchParams(params);
+    if (filter) next.set("room", filter); else next.delete("room");
     if (date) next.set("date", date); else next.delete("date");
-    if (start) next.set("start", start); else next.delete("start");
-    if (end) next.set("end", end); else next.delete("end");
-    if (next.toString() !== search.toString()) setSearch(next, { replace: true, state: { keepScroll: true } });
-  }, [roomId, date, start, end, search, setSearch]);
+    if (selection && step === "board") next.set("session", selection.session.id); else next.delete("session");
+    if (next.toString() !== params.toString()) setParams(next, { replace: true });
+    // params is intentionally omitted; this effect owns the URL updates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, date, selection, step]);
 
   useEffect(() => {
-    setBookedSlots(null);
-    if (!roomId || !date) return;
-    let live = true;
-    setLoadingSlots(true);
-    roomsApi.availability(roomId, date)
-      .then(r => { if (live) setBookedSlots(r.data.data.booked_slots || []); })
-      .catch(e => { if (live) setError(message(e)); })
-      .finally(() => { if (live) setLoadingSlots(false); });
-    return () => { live = false; };
-  }, [roomId, date, revision]);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
+  useEffect(() => {
+    if (!date || shownRooms.length === 0) return;
+    let live = true;
+    const keys = shownRooms.map((room) => `${room.id}|${date}`);
+    setAvailability((previous) => {
+      const next = { ...previous };
+      keys.forEach((key) => { next[key] = { booked_slots: next[key]?.booked_slots || [], loading: true }; });
+      return next;
+    });
+    Promise.all(shownRooms.map(async (room): Promise<[string, Availability]> => {
+      const key = `${room.id}|${date}`;
+      try {
+        const response = await roomsApi.availability(room.id, date);
+        return [key, { ...(response.data.data || {}), booked_slots: response.data.data?.booked_slots || [], loading: false }];
+      } catch (cause) {
+        return [key, { booked_slots: [], loading: false, error: message(cause) }];
+      }
+    })).then((entries) => {
+      if (live) setAvailability((previous) => mergeAvailability(previous, entries));
+    });
+    return () => { live = false; };
+  }, [date, shownRooms, revision]);
+
+  useEffect(() => {
+    if (autoSelected.current || !date || shownRooms.length === 0 || !initialRoom.current || !initialSession.current) return;
+    const room = rooms.find((item) => String(item.id) === initialRoom.current || item.slug === initialRoom.current);
+    if (!room) return;
+    const availabilityForRoom = availability[`${room.id}|${date}`];
+    if (!availabilityForRoom || availabilityForRoom.loading) return;
+    const session = sessions.find((item) => item.id === initialSession.current);
+    if (!session) return;
+    autoSelected.current = true;
+    const slot = slotState(room, session, date, availabilityForRoom, today, currentHour);
+    if (!slot.available) {
+      setError(`${slot.reason || "That session is unavailable"}. Please choose another time.`);
+      return;
+    }
+    setSelection({ roomId: room.id, date, session });
+    setHoldExpiresAt(Date.now() + HOLD_MINUTES * 60_000);
+    setError("");
+  }, [date, rooms, shownRooms.length, availability, sessions, today, currentHour]);
+
+  useEffect(() => {
+    if (firstRevision.current) {
+      firstRevision.current = false;
+      return;
+    }
+    availabilityRef.current = {};
+    setAvailability({});
+  }, [revision]);
+
+  useEffect(() => {
+    if (view !== "Month" || rooms.length === 0) {
+      setMonthFetching(false);
+      return;
+    }
+    const run = ++monthRun.current;
+    const missingDates = monthDays.filter((day) => rooms.some((room) => !availabilityRef.current[`${room.id}|${day}`]));
+    if (missingDates.length === 0) return;
+    setMonthFetching(true);
+    void (async () => {
+      try {
+        for (let index = 0; index < missingDates.length; index += 4) {
+          if (monthRun.current !== run) return;
+          const batch = missingDates.slice(index, index + 4);
+          await Promise.all(batch.map(async (day) => {
+            const needed = rooms.filter((room) => !availabilityRef.current[`${room.id}|${day}`]);
+            if (needed.length === 0) return;
+            const entries = await Promise.all(needed.map(async (room): Promise<[string, Availability]> => {
+              try {
+                const response = await roomsApi.availability(room.id, day);
+                return [`${room.id}|${day}`, { ...(response.data.data || {}), booked_slots: response.data.data?.booked_slots || [], loading: false }];
+              } catch {
+                return [`${room.id}|${day}`, { booked_slots: [], loading: false, error: "Unable to check availability" }];
+              }
+            }));
+            if (monthRun.current === run) {
+              setAvailability((previous) => mergeAvailability(previous, entries));
+              availabilityRef.current = { ...availabilityRef.current, ...entries.reduce<Record<string, Availability>>((result, [key, value]) => {
+                result[key] = value;
+                return result;
+              }, {}) };
+            }
+          }));
+        }
+        if (monthRun.current === run) setMonthFetching(false);
+      } catch {
+        if (monthRun.current === run) setMonthFetching(false);
+      }
+    })();
+    return () => { monthRun.current += 1; };
+  }, [view, rooms, monthDays, revision]);
+
+  const selectionKey = selection ? `${selection.roomId}|${selection.date}|${selection.session.start}|${selection.session.end}` : "";
   useEffect(() => {
     setInstruments(null);
     setQuantities({});
-    if (!date || !start || !end || end <= start) return;
+    if (!selection) return;
     let live = true;
-    setLoadingInstruments(true);
-    instrumentsApi.available<Instrument>(date, start, end)
-      .then(items => { if (live) setInstruments(items); })
-      .catch(e => { if (live) setError(message(e)); })
-      .finally(() => { if (live) setLoadingInstruments(false); });
+    instrumentsApi.available<AvailableInstrument>(selection.date, selection.session.start, selection.session.end)
+      .then((items) => { if (live) setInstruments(items); })
+      .catch((cause) => { if (live) setError(message(cause)); });
     return () => { live = false; };
-  }, [date, start, end, revision]);
+    // selectionKey captures every field that affects instrument availability.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, revision]);
 
-  const fixedSlots = useMemo(() => {
-    if (!fixed) return [];
-    const out: Array<{ start: string; end: string; available: boolean; reason: string | null }> = [];
-    for (let h = 0; h <= 24 - fixedHours; h++) {
-      const s = toTime(h);
-      const e = toTime(h + fixedHours);
-      const booked = (bookedSlots || []).some(b => overlaps(s, e, b.start_time, b.end_time));
-      const past = date < studioToday || (date === studioToday && h <= studioHour);
-      out.push({
-        start: s,
-        end: e,
-        available: !booked && !past && !!date && !!roomId && bookedSlots !== null,
-        reason: booked ? "Booked" : past ? "Past" : null,
+  const getSlot = (room: Room, session: Session) =>
+    slotState(room, session, date, availability[`${room.id}|${date}`], today, currentHour);
+  const roomAvailabilityText = (room: Room) => {
+    const state = availability[room.id + "|" + date];
+    if (!state || state.loading) return "Checking availability";
+    if (state.error) return "Availability unavailable";
+    const free = sessions.filter((session) => getSlot(room, session).available).length;
+    return free ? `${free} of ${sessions.length} available` : "Fully booked";
+  };
+  const daySummary = useMemo(() => {
+    let free = 0;
+    shownRooms.forEach((room) => {
+      sessions.forEach((session) => {
+        if (slotState(room, session, date, availability[`${room.id}|${date}`], today, currentHour).available) free += 1;
       });
-    }
-    return out;
-  }, [fixed, fixedHours, bookedSlots, date, studioToday, studioHour, roomId]);
+    });
+    return { free, total: shownRooms.length * sessions.length };
+  }, [shownRooms, sessions, date, availability, today, currentHour]);
+  const holdRemaining = Math.max(0, holdExpiresAt - now);
+  const holdExpired = holdExpiresAt > 0 && holdRemaining <= 0;
+  const instrumentTotal = (instruments || []).reduce(
+    (sum, item) => sum + (quantities[item.id] || 0) * Number(item.price || 0),
+    0,
+  );
+  const roomTotal = selectedRoom && selection
+    ? roomPrice(selectedRoom, selection.date, selection.session.startHour, selection.session.endHour)
+    : 0;
+  const grandTotal = roomTotal + instrumentTotal;
 
-  const flexibleHours = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
-  const selectedDuration = start && end && end > start ? hourOf(end) - hourOf(start) : 0;
-
-  function selectFixedSlot(slot: { start: string; end: string; available: boolean }) {
-    if (!slot.available) return;
-    setStart(slot.start);
-    setEnd(slot.end);
-    setError("");
-  }
-
-  function onStartChange(value: string) {
-    setStart(value);
-    setError("");
-    if (fixed) {
-      if (!value) { setEnd(""); return; }
-      const h = hourOf(value) + fixedHours;
-      setEnd(h <= 24 ? toTime(h) : "");
+  function chooseSlot(room: Room, session: Session) {
+    const slot = getSlot(room, session);
+    if (!slot.available) {
+      setError(slot.reason || "That session is unavailable.");
       return;
     }
-    if (value && end && end <= value) setEnd("");
-  }
-
-  function onEndChange(value: string) {
-    setEnd(value);
+    setSelection({ roomId: room.id, date, session });
+    setHoldExpiresAt(Date.now() + HOLD_MINUTES * 60_000);
+    setConfirmation(null);
+    setStep("board");
     setError("");
   }
 
-  const roomPrice = selectedRoom && date && start && end && end > start ? estimateRoomPrice(selectedRoom, date, start, end) : 0;
-  const instrumentsTotal = (instruments || []).reduce((sum, item) => sum + (quantities[item.id] || 0) * Number(item.price), 0);
-  const total = roomPrice + instrumentsTotal;
+  function clearSelection() {
+    setSelection(null);
+    setInstruments(null);
+    setQuantities({});
+    setNotes("");
+    setHoldExpiresAt(0);
+    setError("");
+    setStep("board");
+  }
 
-  const canSubmit = Boolean(
-    settings?.is_user_panel_visible &&
-    roomId && date && start && end && end > start &&
-    bookedSlots !== null && !loadingSlots && !pending
-  );
+  function updateSelectionTime(startHour: number, endHour: number) {
+    if (!selection) return;
+    const original = selection.session;
+    const updated = makeSession(original.id, original.name, startHour, endHour);
+    if (!updated) return;
+    setSelection({ ...selection, session: updated });
+    setHoldExpiresAt(Date.now() + HOLD_MINUTES * 60_000);
+    setError("");
+  }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (pending || !canSubmit) return;
+  function beginBooking() {
+    if (!selection || !selectedRoom || !selectedAvailability) return;
+    const slot = slotState(
+      selectedRoom,
+      selection.session,
+      selection.date,
+      selectedAvailability,
+      today,
+      currentHour,
+    );
+    if (!slot.available) {
+      setError(`${slot.reason || "That session is no longer available"}. Please choose another time.`);
+      setRevision((value) => value + 1);
+      return;
+    }
+    setHoldExpiresAt(Date.now() + HOLD_MINUTES * 60_000);
+    setStep("details");
+    setError("");
+  }
+
+  async function confirmBooking() {
+    if (!selection || pending) return;
+    if (holdExpired) {
+      setError("Your selection expired. Please go back and choose the session again.");
+      return;
+    }
     setPending(true);
     setError("");
     try {
       const payload: Record<string, unknown> = {
-        room_id: Number(roomId),
-        booking_date: date,
-        start_time: start,
-        end_time: end,
+        room_id: selection.roomId,
+        booking_date: selection.date,
+        start_time: selection.session.start,
+        end_time: selection.session.end,
         instruments: Object.entries(quantities)
           .filter(([, quantity]) => quantity > 0)
           .map(([id, quantity]) => ({ instrument_id: Number(id), quantity })),
@@ -303,322 +734,417 @@ function BookingForm() {
       const trimmedNotes = notes.trim();
       if (trimmedNotes) payload.notes = trimmedNotes;
       const response = await bookingsApi.create(payload);
-      setSuccess(response.data.data);
-    } catch (e) {
-      setError(message(e));
-      setRevision(v => v + 1);
+      setConfirmation(response.data.data as Booking);
+      setStep("confirmation");
+      setHoldExpiresAt(0);
+      setRevision((value) => value + 1);
+    } catch (cause) {
+      setError(message(cause));
+      setRevision((value) => value + 1);
     } finally {
       setPending(false);
     }
   }
 
-  if (success) {
-    return (
-      <div className="bw-card bw-live-confirmation">
-        <p className="bw-eyebrow">BOOKING CONFIRMED</p>
-        <h2>You're booked in.</h2>
-        <p className="bw-live-ref">Reference <strong>{success.booking_code}</strong></p>
-        <div className="bw-live-confirm-grid">
-          <div><span>Room</span><strong>{success.room_name}</strong></div>
-          <div><span>Date</span><strong>{niceDate(String(success.booking_date).slice(0, 10))}</strong></div>
-          <div><span>Time</span><strong>{toLabel(success.start_time)} â€“ {toLabel(success.end_time)}</strong></div>
-          <div><span>Status</span><strong style={{ textTransform: "capitalize" }}>{success.status}</strong></div>
-          <div><span>Total</span><strong>{money(Number(success.total_price))}</strong></div>
-        </div>
-        {success.instruments && success.instruments.length > 0 && (
-          <p className="bw-muted" style={{ marginTop: 12 }}>
-            Instruments: {success.instruments.map(i => `${i.name} x${i.quantity}`).join(", ")}
-          </p>
-        )}
-        <div className="bw-actions" style={{ marginTop: 20 }}>
-          <Link className="bw-primary" to="/account/bookings" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}>View my bookings</Link>
-          <button type="button" onClick={() => { setSuccess(null); setStart(""); setEnd(""); setQuantities({}); setNotes(""); setRevision(v => v + 1); }}>Book another session</button>
-        </div>
-      </div>
-    );
+  function startAnotherBooking() {
+    setSelection(null);
+    setInstruments(null);
+    setQuantities({});
+    setNotes("");
+    setConfirmation(null);
+    setHoldExpiresAt(0);
+    setStep("board");
+    setError("");
+    setRevision((value) => value + 1);
   }
 
+  const monthInfo = (day: string) => {
+    let free = 0;
+    let checking = false;
+    shownRooms.forEach((room) => {
+      const state = availability[`${room.id}|${day}`];
+      if (!state || state.loading) {
+        checking = true;
+        return;
+      }
+      sessions.forEach((session) => {
+        if (slotState(room, session, day, state, today, currentHour).available) free += 1;
+      });
+    });
+    return { free, total: shownRooms.length * sessions.length, checking };
+  };
+
+  const panelVisible = settings ? asBool(settings.is_user_panel_visible) : true;
+  const holderName = sessionUser?.user.name || "";
+  const holderEmail = sessionUser?.user.email || "";
+
   return (
-    <div className="bw-live-layout">
-      <div className="bw-live-main">
-        {error && <p role="alert" className="bw-error" style={{ marginBottom: 16 }}>{error}</p>}
-        {!settings && !error && <p role="status">Loading booking detailsâ€¦</p>}
+    <>
+      {error && <p role="alert" className="bw-error" style={{ marginBottom: 16 }}>{error}</p>}
+      {!settings && !error && <p role="status">Loading booking details…</p>}
 
-        {settings && !settings.is_user_panel_visible && (
-          <div className="bw-card"><h2>Bookings are currently unavailable</h2><p className="bw-muted">Please contact the studio for help.</p></div>
-        )}
+      {settings && !panelVisible ? (
+        <div className="bw-card"><h2>Bookings are currently unavailable</h2><p className="bw-muted">Please contact the studio for help.</p></div>
+      ) : null}
 
-        {settings?.is_user_panel_visible && (
-          <form onSubmit={submit} className="bw-live-form">
-            <section className="bw-card bw-live-step">
-              <div className="bw-live-step-head">
-                <span className="bw-live-step-num">1</span>
-                <div>
-                  <h2>Choose a room</h2>
-                  <p className="bw-muted">Pick the room that fits your session.</p>
-                </div>
-              </div>
-              <div className="bw-live-rooms">
-                {rooms.map(r => {
-                  const active = String(r.id) === roomId;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className={"bw-live-room" + (active ? " is-selected" : "")}
-                      aria-pressed={active}
-                      onClick={() => { setRoomId(String(r.id)); setStart(""); setEnd(""); setError(""); }}
-                    >
-                      <div className="bw-live-room-top">
-                        <strong>{r.name}</strong>
-                        {active && <span className="bw-live-room-badge">Selected</span>}
-                      </div>
-                      <span className="bw-live-room-meta">{r.dimensions || "Room"}</span>
-                      <span className="bw-live-room-price">{roomPriceLabel(r)}</span>
-                      {r.description && <span className="bw-live-room-desc">{r.description}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-              {selectedRoom && (
-                <div className="bw-live-room-detail">
-                  <p><strong>{selectedRoom.name}</strong>{selectedRoom.dimensions ? ` Â· ${selectedRoom.dimensions}` : ""}</p>
-                  {selectedRoom.included_equipment && <p className="bw-muted">Included equipment: {selectedRoom.included_equipment}</p>}
-                </div>
-              )}
-            </section>
+      {settings && panelVisible && step === "board" && (
+        <>
+          <div className="bw-toolbar">
+            <label>
+              Session date
+              <input
+                type="date"
+                min={today}
+                max={maxDate}
+                value={date}
+                onChange={(event) => { setDate(event.target.value); setSelection(null); setError(""); }}
+              />
+            </label>
+            <label>
+              Room
+              <select value={filter} onChange={(event) => { setFilter(event.target.value); setSelection(null); setError(""); }}>
+                <option value="">All rooms</option>
+                {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+              </select>
+            </label>
+            <div className="bw-tabs" aria-label="Calendar view">
+              {(["Day", "Month"] as CalendarView[]).map((value) => (
+                <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value}</button>
+              ))}
+            </div>
+          </div>
+          <p className="bw-muted" style={{ marginTop: -8, marginBottom: 14 }}>
+            {sessions.map((session) => `${session.name} ${session.label}`).join(" · ")} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone} time · Prices are estimates until the studio confirms your booking.
+          </p>
 
-            <section className="bw-card bw-live-step">
-              <div className="bw-live-step-head">
-                <span className="bw-live-step-num">2</span>
-                <div>
-                  <h2>Choose date & time</h2>
-                  <p className="bw-muted">
-                    {fixed
-                      ? `Fixed session length: ${fixedHours} hour${fixedHours === 1 ? "" : "s"}. Pick an available slot.`
-                      : "Pick a start and end time. Booked times are unavailable."}
-                    {" "}Times shown in {tz}.
-                  </p>
-                </div>
-              </div>
+          <div className="bw-availability-summary" aria-live="polite">
+            <p className="bw-availability-count">
+              <strong>{daySummary.free} of {daySummary.total} session{daySummary.total === 1 ? "" : "s"} available</strong>
+              <span className="bw-summary-date"><CalendarDays size={14} aria-hidden="true" />{shortDate(date)}</span>
+              {daySummary.free === 0 && <span className="bw-availability-none">— try another date or room</span>}
+              {monthFetching && <span className="bw-muted">Checking month…</span>}
+            </p>
+            <ul className="bw-legend" aria-label="Availability legend">
+              <li><span className="bw-legend-swatch is-available" aria-hidden="true" />Available — tap to select</li>
+              <li><span className="bw-legend-swatch is-selected" aria-hidden="true" />Selected</li>
+              <li><span className="bw-legend-swatch is-unavailable" aria-hidden="true" />Unavailable</li>
+            </ul>
+            <button
+              type="button"
+              className="bw-available-toggle"
+              aria-pressed={availableOnly}
+              onClick={() => setAvailableOnly((value) => !value)}
+            >
+              <span className="bw-toggle-track" aria-hidden="true"><span className="bw-toggle-thumb" /></span>
+              Available only
+            </button>
+          </div>
 
-              <div className="bw-live-date-row">
-                <label className="bw-live-field">
-                  <span>Date</span>
-                  <input type="date" required min={studioToday} value={date} onChange={e => { setDate(e.target.value); setStart(""); setEnd(""); setError(""); }} />
-                </label>
-                <div className="bw-live-date-quick">
-                  <button type="button" className={date === studioToday ? "is-active" : ""} onClick={() => { setDate(studioToday); setStart(""); setEnd(""); }}>Today</button>
-                  <button type="button" className={date === addDays(studioToday, 1) ? "is-active" : ""} onClick={() => { setDate(addDays(studioToday, 1)); setStart(""); setEnd(""); }}>Tomorrow</button>
-                </div>
-              </div>
+          {view === "Month" && (
+            <div className="bw-month">
+              {monthDays.map((day) => {
+                const info = monthInfo(day);
+                const classes = ["bw-month-cell", info.checking ? "is-checking" : info.free === 0 ? "is-full" : "has-free", day === date ? "bw-month-selected" : ""].filter(Boolean).join(" ");
+                return (
+                  <button
+                    key={day}
+                    className={classes}
+                    aria-pressed={day === date}
+                    aria-label={`${niceDate(day)}, ${info.checking ? "checking availability" : info.free === 0 ? "fully booked" : `${info.free} of ${info.total} sessions available`}`}
+                    onClick={() => { setDate(day); setView("Day"); setSelection(null); setError(""); }}
+                  >
+                    <strong>{compactDate(day)}</strong>
+                    <span>{weekday(day)}</span>
+                    <span className="bw-month-status">{info.checking ? "Checking…" : info.free === 0 ? "Fully booked" : `${info.free} of ${info.total} free`}</span>
+                    <span className="bw-month-bar" aria-hidden="true"><span style={{ width: `${info.total ? Math.round((info.free / info.total) * 100) : 0}%` }} /></span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-              {!roomId && <p className="bw-muted">Select a room first to see available times.</p>}
-              {roomId && date && loadingSlots && <p role="status" className="bw-muted">Loading availabilityâ€¦</p>}
-
-              {roomId && date && !loadingSlots && fixed && (
-                <>
-                  <div className="bw-live-slot-legend">
-                    <span><i className="dot available" />Available</span>
-                    <span><i className="dot selected" />Selected</span>
-                    <span><i className="dot booked" />Unavailable</span>
+          {view === "Day" && (
+            <div className="bw-room-grid bw-room-grid--booking">
+              {shownRooms.map((room) => {
+                const visual = roomVisual(room);
+                return (
+                <article
+                  className={`bw-room${selection?.roomId === room.id ? " bw-room--selected" : ""}`}
+                  key={room.id}
+                  style={visual ? { borderTopColor: visual.color } : undefined}
+                >
+                  <button
+                    type="button"
+                    className={`bw-room-image${visual?.image ? "" : " is-empty"}`}
+                    aria-label={`View ${room.name} details`}
+                    onClick={() => setInfoRoom(room)}
+                  >
+                    {visual?.image ? (
+                      <img src={visual.image} alt={`${room.name} rehearsal room`} loading="lazy" />
+                    ) : (
+                      <span aria-hidden="true">{room.name.charAt(0).toUpperCase()}</span>
+                    )}
+                  </button>
+                  <div className="bw-room-head">
+                    <button className="bw-room-title" onClick={() => setInfoRoom(room)}>{room.name} <span aria-hidden="true">↗</span></button>
+                    <span className={`bw-room-availability${roomAvailabilityText(room) === "Fully booked" ? " is-none" : ""}`}>{roomAvailabilityText(room)}</span>
                   </div>
-                  <div className="bw-live-slots">
-                    {fixedSlots.map(slot => {
-                      const selected = start === slot.start && end === slot.end;
-                      return (
-                        <button
-                          key={slot.start}
-                          type="button"
-                          disabled={!slot.available}
-                          aria-pressed={selected}
-                          className={"bw-live-slot" + (selected ? " is-selected" : "") + (!slot.available ? " is-unavailable" : "")}
-                          onClick={() => selectFixedSlot(slot)}
-                        >
-                          <strong>{toLabel(slot.start)} â€“ {toLabel(slot.end)}</strong>
-                          <span>{selected ? "Selected" : slot.available ? "Available" : slot.reason}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {fixedSlots.length > 0 && fixedSlots.every(s => !s.available) && (
-                    <p className="bw-muted" style={{ marginTop: 10 }}>No available slots for this date. Try another day.</p>
-                  )}
-                </>
-              )}
-
-              {roomId && date && !loadingSlots && !fixed && (
-                <>
-                  <div className="bw-live-slot-legend">
-                    <span><i className="dot available" />Free</span>
-                    <span><i className="dot selected" />Selected range</span>
-                    <span><i className="dot booked" />Booked</span>
-                  </div>
-                  <div className="bw-live-timeline" aria-label="Day timeline">
-                    {flexibleHours.map(h => {
-                      const slotStart = toTime(h);
-                      const slotEnd = toTime(h + 1);
-                      const booked = (bookedSlots || []).some(b => overlaps(slotStart, slotEnd, b.start_time, b.end_time));
-                      const past = date < studioToday || (date === studioToday && h <= studioHour);
-                      const inRange = start && end && slotStart >= start && slotEnd <= end;
-                      const isStart = start === slotStart;
-                      const cls = "bw-live-hour" + (booked ? " is-booked" : past ? " is-past" : " is-free") + (inRange ? " is-in-range" : "") + (isStart ? " is-start" : "");
-                      return (
-                        <div key={h} className={cls} title={`${toLabel(slotStart)}-${toLabel(slotEnd)}${booked ? " (booked)" : past ? " (past)" : ""}`}>
-                          <span className="bw-live-hour-label">{pad2(h)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="bw-live-time-pickers">
-                    <label className="bw-live-field">
-                      <span>Start time</span>
-                      <select value={start} onChange={e => onStartChange(e.target.value)}>
-                        <option value="">Select start</option>
-                        {flexibleHours.map(h => {
-                          const t = toTime(h);
-                          const next = toTime(h + 1);
-                          const past = date < studioToday || (date === studioToday && h <= studioHour);
-                          const booked = (bookedSlots || []).some(b => overlaps(t, next, b.start_time, b.end_time));
-                          return <option key={t} value={t} disabled={past || booked}>{t}{booked ? " (booked)" : ""}</option>;
-                        })}
-                      </select>
-                    </label>
-                    <label className="bw-live-field">
-                      <span>End time</span>
-                      <select value={end} onChange={e => onEndChange(e.target.value)} disabled={!start}>
-                        <option value="">Select end</option>
-                        {flexibleHours.map(h => {
-                          const t = toTime(h + 1);
-                          if (!start) return null;
-                          if (t <= start) return null;
-                          const crossesBooked = (bookedSlots || []).some(b => overlaps(start, t, b.start_time, b.end_time));
-                          return <option key={t} value={t} disabled={crossesBooked}>{t}{crossesBooked ? " (conflict)" : ""}</option>;
-                        })}
-                      </select>
-                    </label>
-                  </div>
-                  {start && end && end > start && <p className="bw-muted" style={{ marginTop: 8 }}>Duration: <strong>{selectedDuration} hour{selectedDuration === 1 ? "" : "s"}</strong></p>}
-                </>
-              )}
-
-              {roomId && date && bookedSlots && bookedSlots.length > 0 && (
-                <p className="bw-muted" style={{ marginTop: 12 }}>
-                  Booked on this date: {bookedSlots.map(s => `${toLabel(s.start_time)}â€“${toLabel(s.end_time)}`).join(", ")}
-                </p>
-              )}
-            </section>
-
-            <section className="bw-card bw-live-step">
-              <div className="bw-live-step-head">
-                <span className="bw-live-step-num">3</span>
-                <div>
-                  <h2>Extras & notes <span className="bw-optional">(optional)</span></h2>
-                  <p className="bw-muted">Add instruments if you need them. Availability is checked for your selected time.</p>
-                </div>
-              </div>
-
-              {(!date || !start || !end || end <= start) && (
-                <p className="bw-muted">Choose a date and time first to see available instruments.</p>
-              )}
-              {loadingInstruments && <p role="status" className="bw-muted">Loading instrumentsâ€¦</p>}
-
-              {instruments && instruments.length > 0 && (
-                <div className="bw-live-instruments">
-                  {instruments.map(item => {
-                    const qty = quantities[item.id] || 0;
+                  <p>{[room.dimensions, room.capacity ? `Up to ${room.capacity}` : ""].filter(Boolean).join(" · ") || "Room details"}</p>
+                  <p className="bw-muted">{roomRateText(room)}</p>
+                  {sessions.map((session, index) => {
+                    const slot = getSlot(room, session);
+                    const selected = selection?.roomId === room.id && selection.session.id === session.id && selection.date === date;
+                    if (availableOnly && !slot.available) return null;
+                    const previous = sessions[index - 1];
                     return (
-                      <div key={item.id} className={"bw-live-instrument" + (qty > 0 ? " is-selected" : "")}>
-                        <div className="bw-live-instrument-info">
-                          <strong>{item.name}</strong>
-                          <span className="bw-muted">{item.available_quantity} available Â· {money(Number(item.price))}</span>
-                        </div>
-                        <div className="bw-live-qty">
-                          <button type="button" aria-label={`Remove ${item.name}`} disabled={qty <= 0} onClick={() => setQuantities(p => ({ ...p, [item.id]: Math.max(0, qty - 1) }))}>âˆ’</button>
-                          <span>{qty}</span>
-                          <button type="button" aria-label={`Add ${item.name}`} disabled={qty >= item.available_quantity || item.available_quantity === 0} onClick={() => setQuantities(p => ({ ...p, [item.id]: Math.min(item.available_quantity, qty + 1) }))}>+</button>
-                        </div>
+                      <div key={session.id}>
+                        {previous && !availableOnly && (
+                          <p className="bw-gap" aria-hidden="true"><Clock3 size={12} aria-hidden="true" /> {label(previous.end)} – {label(session.start)} · Changeover</p>
+                        )}
+                        <SlotCard session={session} slot={slot} selected={selected} timezone={timezone} rateLabel={room.pricing_mode === "hourly" && room.hourly_rate != null ? "Hourly rate" : [0, 6].includes(new Date(date + "T12:00:00Z").getUTCDay()) ? "Weekend rate" : session.endHour > 17 || session.startHour >= 17 ? "Evening rate" : "Weekday day rate"} onSelect={() => chooseSlot(room, session)} />
                       </div>
                     );
                   })}
-                </div>
-              )}
-              {instruments && instruments.length === 0 && (
-                <p className="bw-muted">No instruments available for this time slot.</p>
-              )}
-
-              {catalog.length > 0 && (!instruments || instruments.length === 0) && !loadingInstruments && !(date && start && end && end > start) && (
-                <details className="bw-live-catalog">
-                  <summary>Browse instruments ({catalog.length})</summary>
-                  <ul>
-                    {catalog.map(item => (
-                      <li key={item.id}><strong>{item.name}</strong>{item.category ? ` Â· ${item.category}` : ""} Â· {money(Number(item.price))}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-
-              <label className="bw-live-field" style={{ marginTop: 16 }}>
-                <span>Notes <span className="bw-optional">(optional)</span></span>
-                <textarea maxLength={500} rows={3} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Anything the studio should know?" />
-              </label>
-            </section>
-
-            <div className="bw-live-submit-bar">
-              <div className="bw-live-submit-meta">
-                {canSubmit ? (
-                  <span>Ready to book <strong>{selectedRoom?.name}</strong> for <strong>{toLabel(start)} â€“ {toLabel(end)}</strong></span>
-                ) : (
-                  <span className="bw-muted">Complete the steps above to confirm your booking.</span>
-                )}
-              </div>
-              <button className="bw-primary" disabled={!canSubmit}>
-                {pending ? "Bookingâ€¦" : "Confirm booking"}
-              </button>
+                  {availableOnly && roomAvailabilityText(room) === "Fully booked" && (
+                    <p className="bw-room-none">No available sessions<br />on {shortDate(date)}</p>
+                  )}
+                </article>
+                );
+              })}
             </div>
-          </form>
-        )}
-      </div>
-
-      <aside className="bw-live-summary">
-        <div className="bw-card">
-          <p className="bw-eyebrow">YOUR BOOKING</p>
-          <h3 style={{ margin: "6px 0 14px", fontSize: 20 }}>Session summary</h3>
-
-          <div className="bw-live-summary-rows">
-            <div className="bw-live-summary-row"><span>Room</span><strong>{selectedRoom?.name || "â€”"}</strong></div>
-            <div className="bw-live-summary-row"><span>Date</span><strong>{date ? niceDate(date) : "â€”"}</strong></div>
-            <div className="bw-live-summary-row"><span>Time</span><strong>{start && end ? `${toLabel(start)} â€“ ${toLabel(end)}` : "â€”"}</strong></div>
-            <div className="bw-live-summary-row"><span>Duration</span><strong>{selectedDuration ? `${selectedDuration} hour${selectedDuration === 1 ? "" : "s"}` : "â€”"}</strong></div>
-          </div>
-
-          <div className="bw-live-summary-divider" />
-
-          <div className="bw-live-summary-rows">
-            <div className="bw-live-summary-row"><span>Room price</span><strong>{roomPrice ? money(roomPrice) : "â€”"}</strong></div>
-            {Object.entries(quantities).filter(([, q]) => q > 0).map(([id, q]) => {
-              const item = (instruments || []).find(i => i.id === Number(id));
-              if (!item) return null;
-              return <div className="bw-live-summary-row" key={id}><span>{item.name} Ã— {q}</span><strong>{money(Number(item.price) * q)}</strong></div>;
-            })}
-            <div className="bw-live-summary-row bw-live-summary-total"><span>Total</span><strong>{total ? money(total) : "â€”"}</strong></div>
-          </div>
-
-          {selectedRoom && (
-            <p className="bw-muted" style={{ marginTop: 14, fontSize: 12.5 }}>
-              {roomPriceLabel(selectedRoom)}. Final price is confirmed by the server when you book.
-            </p>
           )}
-          {fixed && <p className="bw-muted" style={{ marginTop: 8, fontSize: 12.5 }}>Fixed session: {fixedHours} hour{fixedHours === 1 ? "" : "s"}.</p>}
+
+          {selection && (
+            <div className="bw-selection" aria-live="polite">
+              <span>
+                <strong>{selectedRoom?.name}</strong> · {shortDate(selection.date)} · {selection.session.label} · {money(roomTotal)}
+              </span>
+              <div className="bw-selection-actions">
+                <button onClick={clearSelection}>Cancel</button>
+                <button className="bw-primary" onClick={beginBooking}>Book <ArrowUpRight size={16} aria-hidden="true" /></button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {settings && panelVisible && step !== "board" && selection && (
+        <div className="bw-checkout">
+          <aside>
+            <p className="bw-eyebrow">YOUR SESSION</p>
+            <SessionSummary
+              roomName={selectedRoom?.name || "Room"}
+              roomMeta={selectedRoom?.dimensions}
+              date={selection.date}
+              time={selection.session.label}
+              roomPrice={roomTotal}
+              instrumentTotal={instrumentTotal}
+              total={grandTotal}
+            />
+            <div className="bw-aside-meta">
+              <p><CalendarDays size={14} aria-hidden="true" /> {niceDate(selection.date)}</p>
+              <p><Clock3 size={14} aria-hidden="true" /> {selection.session.label} ({timezone})</p>
+              <p><MapPin size={14} aria-hidden="true" /> {selectedRoom?.name}{selectedRoom?.dimensions ? ` · ${selectedRoom.dimensions}` : ""}</p>
+              <p><ShieldCheck size={14} aria-hidden="true" /> Availability is checked again when you confirm.</p>
+            </div>
+            {step !== "confirmation" && (
+              <p className={holdExpired ? "bw-error" : "bw-muted"}>
+                Selection hold {holdExpired ? "expired" : `expires in ${Math.ceil(holdRemaining / 60_000)} minute${Math.ceil(holdRemaining / 60_000) === 1 ? "" : "s"}`}.
+              </p>
+            )}
+            <p className="bw-muted">Room and instrument prices shown here are estimates. The studio confirms the final total when the booking is created.</p>
+          </aside>
+
+          <article className="bw-card">
+            {step === "details" && (
+              <form onSubmit={(event) => { event.preventDefault(); setStep("payment"); setError(""); }}>
+                <p className="bw-eyebrow">BOOKING DETAILS</p>
+                <h2>Add your extras & notes.</h2>
+                <div className="bw-field-grid">
+                  <label>Email<input value={holderEmail} readOnly /></label>
+                  <label>Name<input value={holderName || "Your account"} readOnly /></label>
+                </div>
+
+                {!fixed && selection.session.id && (
+                  <fieldset className="bw-fieldset">
+                    <legend>Session time</legend>
+                    <p className="bw-muted">Flexible hours are enabled. You can shorten the session inside the {selection.session.name.toLowerCase()} window.</p>
+                    <div className="bw-field-grid">
+                      <label>
+                        Start
+                        <select
+                          value={String(selection.session.startHour)}
+                          onChange={(event) => {
+                            const startHour = Number(event.target.value);
+                            updateSelectionTime(startHour, Math.max(startHour + 1, selection.session.endHour));
+                          }}
+                        >
+                          {Array.from({ length: selection.session.duration }, (_, index) => selection.session.startHour + index).map((hour) => (
+                            <option key={hour} value={hour}>{label(time(hour))}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        End
+                        <select value={String(selection.session.endHour)} onChange={(event) => updateSelectionTime(selection.session.startHour, Number(event.target.value))}>
+                          {Array.from({ length: 24 - selection.session.startHour }, (_, index) => selection.session.startHour + index + 1).map((hour) => {
+                            const candidate = makeSession(selection.session.id, selection.session.name, selection.session.startHour, hour);
+                            const blocked = !candidate || (selectedAvailability?.booked_slots || []).some((slot) => overlaps(candidate.start, candidate.end, slot.start_time, slot.end_time));
+                            return <option key={hour} value={hour} disabled={blocked || hour > 23}>{label(time(hour))}{blocked ? " (conflict)" : ""}</option>;
+                          })}
+                        </select>
+                      </label>
+                    </div>
+                  </fieldset>
+                )}
+
+                <fieldset className="bw-fieldset">
+                  <legend>Instruments <span className="bw-optional">(optional)</span></legend>
+                  <p className="bw-muted">Available for this exact time. Quantities are checked again by the studio when you book.</p>
+                  {instruments === null && <p role="status" className="bw-muted">Loading instruments…</p>}
+                  {instruments?.length === 0 && <p className="bw-muted">No instruments are available for this time slot.</p>}
+                  {instruments && instruments.length > 0 && (
+                    <div className="bw-instrument-groups">
+                      {groupInstruments(instruments).map(([category, items]) => (
+                        <div className="bw-instrument-group" key={category}>
+                          <p className="bw-eyebrow">{category}</p>
+                          <div className="bw-check-list">
+                            {items.map((item) => {
+                              const quantity = quantities[item.id] || 0;
+                              const maximum = Math.max(0, Number(item.available_quantity || 0));
+                              return (
+                                <div className={`bw-instrument-row${quantity > 0 ? " is-selected" : ""}`} key={item.id}>
+                                  <div className="bw-check-copy">
+                                    <span className="bw-check-label"><strong>{item.name}</strong><span>{money(Number(item.price || 0))} each</span></span>
+                                    <small>
+                                      {maximum} available
+                                      {item.booked_quantity != null ? ` · ${item.booked_quantity} booked` : ""}
+                                      {item.maintenance_quantity != null ? ` · ${item.maintenance_quantity} in maintenance` : ""}
+                                      {item.total_quantity != null ? ` · ${item.total_quantity} total` : ""}
+                                      {item.description ? ` · ${item.description}` : ""}
+                                    </small>
+                                  </div>
+                                  <div className="bw-qty">
+                                    <button type="button" aria-label={`Remove ${item.name}`} disabled={quantity <= 0} onClick={() => setQuantities((previous) => ({ ...previous, [item.id]: Math.max(0, quantity - 1) }))}>−</button>
+                                    <span>{quantity}</span>
+                                    <button type="button" aria-label={`Add ${item.name}`} disabled={maximum === 0 || quantity >= maximum} onClick={() => setQuantities((previous) => ({ ...previous, [item.id]: Math.min(maximum, quantity + 1) }))}>+</button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
+
+                <label>
+                  Notes <span className="bw-optional">(visible to venue staff only)</span>
+                  <textarea rows={3} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Anything the studio should know?" />
+                </label>
+
+                <div className="bw-policy">
+                  <strong>Before you continue</strong>
+                  <p>Your booking is created on the next step. Availability is checked again at that point, so an older browser tab cannot reserve a slot that has since been taken.</p>
+                  <p>Full details, prices and cancellation information will be shown on your confirmation.</p>
+                </div>
+
+                <div className="bw-total-row"><span>Room session</span><strong>{money(roomTotal)}</strong></div>
+                <div className="bw-total-row bw-total-row-muted"><span>Instruments</span><strong>{money(instrumentTotal)}</strong></div>
+                <div className="bw-total-row bw-total-row-grand"><span>Estimated total</span><strong>{money(grandTotal)} AUD</strong></div>
+
+                <div className="bw-actions">
+                  <button type="button" onClick={() => { setStep("board"); setError(""); }}>Back</button>
+                  <button className="bw-primary" type="submit" disabled={holdExpired}>Continue to confirmation →</button>
+                </div>
+              </form>
+            )}
+
+            {step === "payment" && (
+              <div>
+                <p className="bw-eyebrow">PAYMENT</p>
+                <h2>Pay and lock it in.</h2>
+                <p>No card details are collected on this page. Confirming creates the booking in the studio system; any payment arrangement is handled by the venue.</p>
+                <div className="bw-payment-card">
+                  <div className="bw-total-row"><span>{selectedRoom?.name} · {shortDate(selection.date)} · {selection.session.label}</span><strong>{money(roomTotal)}</strong></div>
+                  {instrumentTotal > 0 && <div className="bw-total-row"><span>Instruments</span><strong>{money(instrumentTotal)}</strong></div>}
+                  <div className="bw-total-row bw-total-row-grand"><span>Total to confirm</span><strong>{money(grandTotal)} AUD</strong></div>
+                  <p className="bw-muted">The studio confirms the exact price when the booking is created.</p>
+                </div>
+                <div className="bw-payment-methods" aria-label="Payment methods">
+                  <span>Card</span><span>Apple Pay</span><span>Google Pay</span><span className="bw-muted">(handled by the venue)</span>
+                </div>
+                {error && <p role="alert" className="bw-error">{error}</p>}
+                <div className="bw-actions bw-actions-stack">
+                  <button className="bw-primary" disabled={pending || holdExpired} onClick={() => void confirmBooking()}>
+                    {pending ? "Creating booking…" : `Confirm & create booking · ${money(grandTotal)}`}
+                  </button>
+                  <button type="button" disabled={pending} onClick={() => { setStep("details"); setError(""); }}>Back to details</button>
+                </div>
+              </div>
+            )}
+
+            {step === "confirmation" && confirmation && (
+              <div className="bw-confirmation">
+                <p className="bw-eyebrow">BOOKING CONFIRMED</p>
+                <h2>See you in the room.</h2>
+                <p className="bw-confirm-ref">Reference <strong>{confirmation.booking_code}</strong></p>
+                <SessionSummary
+                  roomName={confirmation.room_name}
+                  roomMeta={confirmation.room_dimensions}
+                  date={confirmation.booking_date}
+                  time={`${label(confirmation.start_time)} – ${label(confirmation.end_time)}`}
+                  roomPrice={Number(confirmation.room_price || 0)}
+                  instrumentTotal={Number(confirmation.instruments_price || 0)}
+                  total={Number(confirmation.total_price || 0)}
+                  totalLabel="Total confirmed"
+                  code={confirmation.booking_code}
+                  status={confirmation.status}
+                />
+                <div className="bw-confirm-details">
+                  <p><strong>Duration</strong><span>{confirmation.duration_hours ?? Math.max(0, hourOf(confirmation.end_time) - hourOf(confirmation.start_time))} hour(s)</span></p>
+                  <p><strong>Holder</strong><span>{holderName || "—"} · {confirmation.user_email || holderEmail || "—"}</span></p>
+                  <p><strong>Instruments</strong><span>{confirmation.instruments?.length ? confirmation.instruments.map((item) => `${item.name} × ${item.quantity}`).join(", ") : "None selected"}</span></p>
+                  <p><strong>Notes</strong><span>{confirmation.notes || "None"}</span></p>
+                  <p><strong>Created</strong><span>{formatDateTime(confirmation.created_at, timezone)}</span></p>
+                  <p><strong>Need help?</strong><span>Contact the studio from your account page.</span></p>
+                </div>
+                <div className="bw-actions">
+                  <button className="bw-primary" onClick={() => navigate("/account/bookings")}>Manage booking <ArrowUpRight size={16} aria-hidden="true" /></button>
+                  <button onClick={startAnotherBooking}>Book another session</button>
+                </div>
+              </div>
+            )}
+          </article>
         </div>
-      </aside>
-    </div>
+      )}
+
+      {infoRoom && (
+        <Modal title={infoRoom.name} close={() => setInfoRoom(null)}>
+          {roomVisual(infoRoom)?.image && (
+            <img className="bw-modal-image" src={roomVisual(infoRoom)!.image!} alt={`${infoRoom.name} rehearsal room`} />
+          )}
+          <p><strong>{[infoRoom.dimensions, infoRoom.capacity ? `Up to ${infoRoom.capacity} people` : ""].filter(Boolean).join(" · ")}</strong></p>
+          {infoRoom.description && <p>{infoRoom.description}</p>}
+          <p><strong>Included equipment</strong></p>
+          {infoRoom.included_equipment ? (
+            <ul className="bw-equipment">
+              {String(infoRoom.included_equipment).split(/[;\n,]+/).map((item) => item.trim()).filter(Boolean).map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          ) : <p className="bw-muted">No equipment details provided.</p>}
+          <p><strong>Rates</strong> {roomRateText(infoRoom)}</p>
+          <p>Session times: {sessions.map((session) => session.label).join(" · ")}.</p>
+          <p className="bw-muted">Times are shown in {timezone}. Final pricing is confirmed when you book.</p>
+        </Modal>
+      )}
+    </>
   );
 }
 
 export function MyBookings() {
   return (
-    <Shell title="My bookings" subtitle="View your upcoming and past sessions." active="bookings">
+    <Shell title="Your next session." subtitle="View, check and cancel your studio bookings." active="bookings">
       <Access><BookingList /></Access>
     </Shell>
   );
@@ -626,72 +1152,195 @@ export function MyBookings() {
 
 function BookingList() {
   const [items, setItems] = useState<Booking[] | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState<number | null>(null);
-  const [selected, setSelected] = useState<Booking | null>(null);
+  const [tab, setTab] = useState<"Upcoming" | "History">("Upcoming");
   const [detailsPending, setDetailsPending] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Booking | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const timezone = settings?.studio_timezone || "Australia/Melbourne";
+  const today = useMemo(() => zoneToday(timezone), [timezone]);
 
   async function load() {
-    try { setItems(await bookingsApi.list<Booking>()); }
-    catch (e) { setError(message(e)); }
+    try {
+      setItems(await bookingsApi.list<Booking>());
+    } catch (cause) {
+      setError(message(cause));
+    }
   }
-  useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all([settingsApi.user(), bookingsApi.list<Booking>()])
+      .then(([settingsResponse, bookings]) => {
+        if (!live) return;
+        setSettings((settingsResponse.data.data || {}) as Settings);
+        setItems(bookings);
+      })
+      .catch((cause) => { if (live) setError(message(cause)); });
+    return () => { live = false; };
+  }, []);
 
   async function showDetails(id: number) {
-    setDetailsPending(id); setError("");
-    try { const response = await bookingsApi.detail(id); setSelected(response.data.data); }
-    catch (e) { setError(message(e)); }
-    finally { setDetailsPending(null); }
-  }
-  async function cancel(id: number) {
-    if (!window.confirm("Cancel this booking?")) return;
-    setPending(id); setError("");
+    setDetailsPending(id);
+    setError("");
     try {
-      await bookingsApi.cancel(id);
-      if (selected?.id === id) setSelected(null);
-      await load();
-    } catch (e) { setError(message(e)); }
-    finally { setPending(null); }
+      const response = await bookingsApi.detail(id);
+      setSelected(response.data.data as Booking);
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setDetailsPending(null);
+    }
   }
+
+  async function confirmCancel() {
+    if (!cancelTarget || pending) return;
+    setPending(true);
+    setError("");
+    try {
+      const reason = cancelReason.trim();
+      await bookingsApi.cancel(cancelTarget.id, reason || undefined);
+      setCancelTarget(null);
+      setCancelReason("");
+      setSelected(null);
+      await load();
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const isUpcoming = (booking: Booking) =>
+    booking.booking_date >= today && ["pending", "confirmed"].includes(String(booking.status).toLowerCase());
+  const visible = (items || [])
+    .filter((booking) => (tab === "Upcoming" ? isUpcoming(booking) : !isUpcoming(booking)))
+    .sort((a, b) => `${a.booking_date}${a.start_time}`.localeCompare(`${b.booking_date}${b.start_time}`));
 
   return (
     <>
-      {error && <p className="bw-error" role="alert">{error}</p>}
-      {items === null && !error && <p role="status">Loading bookingsâ€¦</p>}
-      {items?.length === 0 && <p className="bw-muted">No bookings to show.</p>}
+      {error && <p role="alert" className="bw-error">{error}</p>}
+      <div className="bw-tabs">
+        {(["Upcoming", "History"] as const).map((value) => (
+          <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{value}</button>
+        ))}
+      </div>
 
-      {selected && (
-        <section className="bw-card" aria-label="Booking details" style={{ marginBottom: 16 }}>
-          <div className="bw-card-head"><h2>Booking details</h2><span className="bw-pill" style={{ textTransform: "capitalize" }}>{selected.status}</span></div>
-          <p><strong>{selected.booking_code}</strong> Â· {selected.room_name}</p>
-          <p>{niceDate(String(selected.booking_date).slice(0, 10))} Â· {toLabel(selected.start_time)} â€“ {toLabel(selected.end_time)}</p>
-          <p>Total: <strong>{money(Number(selected.total_price))}</strong></p>
-          {selected.notes && <p className="bw-muted">Notes: {selected.notes}</p>}
-          <p className="bw-muted">Instruments: {selected.instruments?.length ? selected.instruments.map(item => `${item.name} x${item.quantity}`).join(", ") : "None"}</p>
-          <div className="bw-actions"><button type="button" onClick={() => setSelected(null)}>Close</button></div>
-        </section>
+      {items === null && !error && <p role="status">Loading bookings…</p>}
+
+      {items !== null && visible.length === 0 && (
+        <div className="bw-card">
+          <h2>{tab === "Upcoming" ? "No upcoming bookings yet." : "No booking history yet."}</h2>
+          <p className="bw-muted">When you make a booking, it will appear here.</p>
+          <Link to="/book" className="bw-primary" style={{ display: "inline-block", marginTop: 12, textDecoration: "none" }}>Find a session →</Link>
+        </div>
       )}
 
       <div className="bw-bookings">
-        {items?.map(item => (
-          <article className="bw-card" key={item.id}>
-            <div className="bw-card-head">
-              <p className="bw-eyebrow">{item.booking_code}</p>
-              <span className={"bw-pill bw-pill-" + item.status} style={{ textTransform: "capitalize" }}>{item.status}</span>
-            </div>
-            <h2 style={{ margin: "4px 0 6px" }}>{item.room_name}</h2>
-            <p>{niceDate(String(item.booking_date).slice(0, 10))} Â· {toLabel(item.start_time)} â€“ {toLabel(item.end_time)}</p>
-            <p><strong>{money(Number(item.total_price))}</strong></p>
-            <div className="bw-actions">
-              <button type="button" disabled={detailsPending !== null} onClick={() => void showDetails(item.id)}>{detailsPending === item.id ? "Loadingâ€¦" : "View details"}</button>
-              {["pending", "confirmed"].includes(item.status) && (
-                <button type="button" disabled={pending !== null} onClick={() => void cancel(item.id)}>{pending === item.id ? "Cancellingâ€¦" : "Cancel booking"}</button>
+        {visible.map((booking) => {
+          const started = booking.booking_date < today || (booking.booking_date === today && hourOf(booking.start_time) <= zoneHour(timezone));
+          const active = ["pending", "confirmed"].includes(String(booking.status).toLowerCase());
+          const instrumentTotal = Number(booking.instruments_price || 0);
+          const total = Number(booking.total_price || 0);
+          return (
+            <article className="bw-card" key={booking.id}>
+              <div className="bw-card-head">
+                <p className="bw-eyebrow">{booking.booking_code}</p>
+                <span className={`bw-pill ${statusClass(booking.status)}`} style={{ textTransform: "capitalize" }}>{booking.status}</span>
+              </div>
+              <SessionSummary
+                roomName={booking.room_name}
+                roomMeta={booking.room_dimensions}
+                date={booking.booking_date}
+                time={`${label(booking.start_time)} – ${label(booking.end_time)}`}
+                roomPrice={Number(booking.room_price || 0)}
+                instrumentTotal={instrumentTotal}
+                total={total}
+                totalLabel="Total"
+              />
+              {booking.duration_hours != null && <p className="bw-muted">Duration: {booking.duration_hours} hour(s)</p>}
+              {booking.instruments && booking.instruments.length > 0 && (
+                <p className="bw-muted">Instruments: {booking.instruments.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</p>
               )}
-            </div>
-          </article>
-        ))}
+              {booking.notes && <p className="bw-muted">Notes: {booking.notes}</p>}
+              {active && started && (
+                <p className="bw-locked-msg">This session has started or passed. Contact the venue if you need help.</p>
+              )}
+              {active && !started && (
+                <div className="bw-links">
+                  <button type="button" disabled={detailsPending !== null} onClick={() => void showDetails(booking.id)}>
+                    {detailsPending === booking.id ? "Loading…" : "View details"}
+                  </button>
+                  <button type="button" onClick={() => { setCancelTarget(booking); setCancelReason(""); setError(""); }}>Cancel booking</button>
+                </div>
+              )}
+              {!active && (
+                <div className="bw-links"><button type="button" disabled={detailsPending !== null} onClick={() => void showDetails(booking.id)}>View details</button></div>
+              )}
+              {booking.cancellation_reason && <p className="bw-muted">Cancellation reason: {booking.cancellation_reason}</p>}
+            </article>
+          );
+        })}
       </div>
+
+      {selected && (
+        <Modal title="Booking details" close={() => setSelected(null)}>
+          <div className="bw-card-head" style={{ marginBottom: 12 }}>
+            <p className="bw-eyebrow">{selected.booking_code}</p>
+            <span className={`bw-pill ${statusClass(selected.status)}`} style={{ textTransform: "capitalize" }}>{selected.status}</span>
+          </div>
+          <SessionSummary
+            roomName={selected.room_name}
+            roomMeta={selected.room_dimensions}
+            date={selected.booking_date}
+            time={`${label(selected.start_time)} – ${label(selected.end_time)}`}
+            roomPrice={Number(selected.room_price || 0)}
+            instrumentTotal={Number(selected.instruments_price || 0)}
+            total={Number(selected.total_price || 0)}
+            totalLabel="Total"
+          />
+          <div className="bw-confirm-details">
+            <p><strong>Holder</strong><span>{selected.user_email || "—"}</span></p>
+            <p><strong>Duration</strong><span>{selected.duration_hours ?? "—"} hour(s)</span></p>
+            <p><strong>Created</strong><span>{formatDateTime(selected.created_at, timezone)}</span></p>
+            {selected.updated_at && <p><strong>Updated</strong><span>{formatDateTime(selected.updated_at, timezone)}</span></p>}
+            <p><strong>Notes</strong><span>{selected.notes || "None"}</span></p>
+            <p><strong>Instruments</strong><span>{selected.instruments?.length ? selected.instruments.map((item) => `${item.name} × ${item.quantity}${item.unit_price != null ? ` @ ${money(item.unit_price)}` : ""}`).join(", ") : "None"}</span></p>
+            {selected.cancelled_by && <p><strong>Cancelled by</strong><span>{selected.cancelled_by}</span></p>}
+            {selected.cancellation_reason && <p><strong>Reason</strong><span>{selected.cancellation_reason}</span></p>}
+          </div>
+          <div className="bw-actions"><button type="button" onClick={() => setSelected(null)}>Close</button></div>
+        </Modal>
+      )}
+
+      {cancelTarget && (
+        <Modal title="Cancel this session?" close={() => { setCancelTarget(null); setError(""); }}>
+          <SessionSummary
+            roomName={cancelTarget.room_name}
+            roomMeta={cancelTarget.room_dimensions}
+            date={cancelTarget.booking_date}
+            time={`${label(cancelTarget.start_time)} – ${label(cancelTarget.end_time)}`}
+            roomPrice={Number(cancelTarget.room_price || 0)}
+            instrumentTotal={Number(cancelTarget.instruments_price || 0)}
+            total={Number(cancelTarget.total_price || 0)}
+            totalLabel="Total"
+          />
+          <label>
+            Reason <span className="bw-optional">(optional)</span>
+            <textarea rows={3} maxLength={255} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} placeholder="Let the studio know why you're cancelling" />
+          </label>
+          {error && <p role="alert" className="bw-error">{error}</p>}
+          <div className="bw-actions">
+            <button type="button" onClick={() => { setCancelTarget(null); setError(""); }}>Keep booking</button>
+            <button type="button" className="bw-primary" disabled={pending} onClick={() => void confirmCancel()}>{pending ? "Cancelling…" : "Confirm cancellation"}</button>
+          </div>
+          <p className="bw-muted">Cancellation is recorded by the studio. Contact the venue if you need to change the session instead.</p>
+        </Modal>
+      )}
     </>
   );
 }
-
