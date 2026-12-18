@@ -13,7 +13,6 @@ import {
 import Nav from "./components/Nav";
 import { Contact } from "./components/Closing";
 const FuzzyCritterFooter = lazy(() => import("./footer/FuzzyCritterFooter"));
-import { applyFooterColors, useFooterColors } from "./footer/footerColors";
 import { createDefaultFooterConfig } from "../shared/footer-data.js";
 const BookingPage = lazy(() => import("./pages/LiveBookings").then((module) => ({ default: module.BookingPage })));
 const MyBookings = lazy(() => import("./pages/LiveBookings").then((module) => ({ default: module.MyBookings })));
@@ -60,11 +59,7 @@ function AppShell() {
   const standaloneFooter = location.pathname === "/footer";
   const standalone = standaloneAccount || standaloneAdmin || standaloneFooter;
   const footerDefaults = useMemo(() => createDefaultFooterConfig(), []);
-  const footerColors = useFooterColors();
-  const footerCritters = useMemo(
-    () => applyFooterColors(footerDefaults.critters, footerColors),
-    [footerDefaults, footerColors],
-  );
+  const footerCritters = footerDefaults.critters;
   const [welcome, setWelcome] = useState<string | null>(null);
 
   const welcomeName = location.state?.welcomeName;

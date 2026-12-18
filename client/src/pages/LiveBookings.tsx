@@ -1,5 +1,5 @@
 ﻿import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { message } from "../utils/api";
 import { roomsApi } from "../api/rooms";
 import { instrumentsApi } from "../api/instruments";
@@ -7,6 +7,7 @@ import { bookingsApi } from "../api/bookings";
 import { settingsApi } from "../api/settings";
 import { useAccountUser } from "../utils/auth";
 import "./BookingWorkspace.css";
+import { useAppDialog } from "../components/AppDialog";
 
 type Settings = { is_user_panel_visible: boolean; is_fixed_hours: boolean; fixed_booking_hours: number; studio_timezone: string };
 type Room = { id: number; slug?: string; name: string; dimensions: string; description?: string | null; included_equipment?: string | null; day_price?: string; night_weekend_price?: string; pricing_mode?: string; hourly_rate?: string | null };
@@ -17,7 +18,7 @@ type Booking = { id: number; booking_code: string; room_name: string; booking_da
 const time = (h: number) => String(h).padStart(2, "0") + ":00";
 
 function Shell({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="bw page-width"><div className="bw-heading"><div><p className="bw-eyebrow">THE BAND BOOTH / REHEARSALS</p><h1>{title}</h1></div><nav><Link to="/book">Book a session</Link><Link to="/account/bookings">My bookings</Link></nav></div>{children}</section>;
+  return <section className="bw page-width"><div className="bw-heading"><div><p className="bw-eyebrow">THE BAND BOOTH / REHEARSALS</p><h1>{title}</h1></div><nav aria-label="Booking navigation"><NavLink to="/book">Book a session</NavLink><NavLink to="/account/bookings">My bookings</NavLink></nav></div>{children}</section>;
 }
 function Access({ children }: { children: ReactNode }) {
   const user = useAccountUser();
@@ -133,10 +134,10 @@ function BookingForm() {
     {error && <p role="alert" className="bw-error">{error}</p>}
     {!settings && !error && <p role="status">Loading booking details…</p>}
     {settings && !settings.is_user_panel_visible && <p>Bookings are currently unavailable. Please contact the studio.</p>}
-    {settings?.is_user_panel_visible && <form className="bw-card" onSubmit={submit}>
+    {settings?.is_user_panel_visible && <form className="bw-card booking-form" onSubmit={submit}>
       <p>Booking times use {settings.studio_timezone}.</p>
       <label>Room<select required value={room} onChange={e => setRoom(e.target.value)}><option value="">Choose a room</option>{rooms.map(item => <option key={item.id} value={item.id}>{item.name} · {item.dimensions}</option>)}</select></label>
-      {roomDetails && <div className="bw-card"><h2>{roomDetails.name}</h2>{roomDetails.description && <p>{roomDetails.description}</p>}{roomDetails.included_equipment && <p>Included equipment: {roomDetails.included_equipment}</p>}{roomDetails.pricing_mode === "hourly" && roomDetails.hourly_rate != null ? <p>Hourly rate: {Number(roomDetails.hourly_rate).toFixed(2)} AUD</p> : roomDetails.day_price != null && roomDetails.night_weekend_price != null ? <p>Day: {Number(roomDetails.day_price).toFixed(2)} AUD ? Night / weekend: {Number(roomDetails.night_weekend_price).toFixed(2)} AUD</p> : null}</div>}
+      {roomDetails && <div className="bw-card booking-room-detail"><h2>{roomDetails.name}</h2>{roomDetails.description && <p>{roomDetails.description}</p>}{roomDetails.included_equipment && <p>Included equipment: {roomDetails.included_equipment}</p>}{roomDetails.pricing_mode === "hourly" && roomDetails.hourly_rate != null ? <p>Hourly rate: {Number(roomDetails.hourly_rate).toFixed(2)} AUD</p> : roomDetails.day_price != null && roomDetails.night_weekend_price != null ? <p>Day: {Number(roomDetails.day_price).toFixed(2)} AUD ? Night / weekend: {Number(roomDetails.night_weekend_price).toFixed(2)} AUD</p> : null}</div>}
       {catalog && <details><summary>Browse instruments ({catalog.length})</summary>{catalog.length === 0 ? <p>No instruments are currently listed.</p> : <ul>{catalog.map(item => <li key={item.id}><strong>{item.name}</strong>{item.category && <> ? {item.category}</>}{item.description && <> ? {item.description}</>} ? {Number(item.price).toFixed(2)} AUD</li>)}</ul>}<p>Choose a date and time to check availability.</p></details>}
       <label>Date<input required type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
       {room && date && <p>Booked times: {slots === null ? "Loading…" : slots.length ? slots.map(slot => slot.start_time.slice(0, 5) + "–" + slot.end_time.slice(0, 5)).join(", ") : "None"}</p>}
@@ -151,6 +152,7 @@ function BookingForm() {
 }
 export function MyBookings() { return <Shell title="My bookings"><Access><BookingList /></Access></Shell>; }
 function BookingList() {
+  const { ask, view } = useAppDialog();
   const [items, setItems] = useState<Booking[] | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<number | null>(null);
@@ -165,13 +167,14 @@ function BookingList() {
     finally { setDetailsPending(null); }
   }
   async function cancel(id: number) {
-    if (!window.confirm("Cancel this booking?")) return;
+    if (await ask({ title: "Cancel this booking?" }) === null) return;
     setPending(id); setError("");
     try { await bookingsApi.cancel(id); if (selected?.id === id) setSelected(null); await load(); }
     catch (e) { setError(message(e)); }
     finally { setPending(null); }
   }
   return <>
+    {view}
     {error && <p className="bw-error" role="alert">{error}</p>}
     {items === null && !error && <p role="status">Loading bookings…</p>}
     {items?.length === 0 && <p>No bookings to show.</p>}
