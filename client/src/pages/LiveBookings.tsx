@@ -793,6 +793,18 @@ function BookingWorkspace() {
   const panelVisible = settings ? asBool(settings.is_user_panel_visible) : true;
   const holderName = sessionUser?.user.name || "";
   const holderEmail = sessionUser?.user.email || "";
+  const stepperSteps: Array<{ id: Step; num: string; label: string }> = [
+    { id: "board", num: "01", label: "Room & time" },
+    { id: "details", num: "02", label: "Extras & notes" },
+    { id: "payment", num: "03", label: "Review & confirm" },
+    { id: "confirmation", num: "04", label: "Confirmed" },
+  ];
+  const currentStepIndex = stepperSteps.findIndex((item) => item.id === step);
+  const quickDates = [
+    { label: "Today", value: today },
+    { label: "Tomorrow", value: addDays(today, 1) },
+    { label: shortDate(addDays(today, 2)), value: addDays(today, 2) },
+  ];
 
   return (
     <>
@@ -803,55 +815,92 @@ function BookingWorkspace() {
         <div className="bw-card"><h2>Bookings are currently unavailable</h2><p className="bw-muted">Please contact the studio for help.</p></div>
       ) : null}
 
+      {settings && panelVisible && (
+        <ol className="bw-stepper" aria-label="Booking progress">
+          {stepperSteps.map((item, index) => {
+            const isCurrent = item.id === step;
+            const isDone = index < currentStepIndex || step === "confirmation";
+            return (
+              <li
+                key={item.id}
+                className={`bw-stepper-item${isCurrent ? " is-current" : ""}${isDone && !isCurrent ? " is-done" : ""}`}
+                aria-current={isCurrent ? "step" : undefined}
+              >
+                <span className="bw-stepper-num" aria-hidden="true">
+                  {isDone && !isCurrent ? <Check size={13} /> : item.num}
+                </span>
+                <span>{item.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
       {settings && panelVisible && step === "board" && (
         <>
-          <div className="bw-toolbar">
-            <label>
-              Session date
-              <input
-                type="date"
-                min={today}
-                max={maxDate}
-                value={date}
-                onChange={(event) => { setDate(event.target.value); setSelection(null); setError(""); }}
-              />
-            </label>
-            <label>
-              Room
-              <select value={filter} onChange={(event) => { setFilter(event.target.value); setSelection(null); setError(""); }}>
-                <option value="">All rooms</option>
-                {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
-              </select>
-            </label>
-            {!fixed && (
-              <>
-                <label>Start time
-                  <select value={range.startHour} onChange={(event) => {
-                    const start = Number(event.target.value);
-                    changeRange(start, Math.min(24, start + range.duration));
-                  }}>
-                    {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{label(time(hour))}</option>)}
-                  </select>
-                </label>
-                <label>End time
-                  <select value={range.endHour} onChange={(event) => changeRange(range.startHour, Number(event.target.value))}>
-                    {Array.from({ length: 24 - range.startHour }, (_, index) => {
-                      const hour = range.startHour + index + 1;
-                      return <option key={hour} value={hour}>{label(time(hour))}{hour === 24 ? " (midnight)" : ""}</option>;
-                    })}
-                  </select>
-                </label>
-              </>
-            )}
-            <div className="bw-tabs" aria-label="Calendar view">
-              {(["Day", "Month"] as CalendarView[]).map((value) => (
-                <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value}</button>
-              ))}
+          <div className="bw-card bw-book-toolbar-card">
+            <div className="bw-toolbar bw-book-toolbar">
+              <label>
+                Session date
+                <input
+                  type="date"
+                  min={today}
+                  max={maxDate}
+                  value={date}
+                  onChange={(event) => { setDate(event.target.value); setSelection(null); setError(""); }}
+                />
+              </label>
+              <label>
+                Room
+                <select value={filter} onChange={(event) => { setFilter(event.target.value); setSelection(null); setError(""); }}>
+                  <option value="">All rooms</option>
+                  {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+                </select>
+              </label>
+              {!fixed && (
+                <>
+                  <label>Start time
+                    <select value={range.startHour} onChange={(event) => {
+                      const start = Number(event.target.value);
+                      changeRange(start, Math.min(24, start + range.duration));
+                    }}>
+                      {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{label(time(hour))}</option>)}
+                    </select>
+                  </label>
+                  <label>End time
+                    <select value={range.endHour} onChange={(event) => changeRange(range.startHour, Number(event.target.value))}>
+                      {Array.from({ length: 24 - range.startHour }, (_, index) => {
+                        const hour = range.startHour + index + 1;
+                        return <option key={hour} value={hour}>{label(time(hour))}{hour === 24 ? " (midnight)" : ""}</option>;
+                      })}
+                    </select>
+                  </label>
+                </>
+              )}
+              <div className="bw-tabs" aria-label="Calendar view">
+                {(["Day", "Month"] as CalendarView[]).map((value) => (
+                  <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value}</button>
+                ))}
+              </div>
+            </div>
+            <div className="bw-book-toolbar-foot">
+              <div className="bw-quick-dates" role="group" aria-label="Quick dates">
+                {quickDates.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    className={date === item.value ? "is-active" : ""}
+                    onClick={() => { setDate(item.value); setSelection(null); setError(""); }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <p className="bw-muted">
+                {fixed ? sessions.map((session) => `${session.name} ${session.label}`).join(" · ") : "Choose your start and end times in whole hours"} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone}
+              </p>
             </div>
           </div>
-          <p className="bw-muted" style={{ marginTop: -8, marginBottom: 14 }}>
-            {fixed ? sessions.map((session) => `${session.name} ${session.label}`).join(" · ") : "Choose your start and end times in whole hours"} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone} time · Prices are estimates until the studio confirms your booking.
-          </p>
 
           <div className="bw-availability-summary" aria-live="polite">
             <p className="bw-availability-count">
@@ -922,11 +971,12 @@ function BookingWorkspace() {
                     )}
                   </button>
                   <div className="bw-room-head">
-                    <button className="bw-room-title" onClick={() => setInfoRoom(room)}>{room.name} <span aria-hidden="true">↗</span></button>
+                    <button className="bw-room-title" onClick={() => setInfoRoom(room)}>{room.name}</button>
                     <span className={`bw-room-availability${roomAvailabilityText(room) === "Fully booked" ? " is-none" : ""}`}>{roomAvailabilityText(room)}</span>
                   </div>
-                  <p>{[room.dimensions, room.capacity ? `Up to ${room.capacity}` : ""].filter(Boolean).join(" · ") || "Room details"}</p>
-                  <p className="bw-muted">{roomRateText(room)}</p>
+                  <p className="bw-room-specs">{[room.dimensions, room.capacity ? `Up to ${room.capacity} people` : ""].filter(Boolean).join(" · ") || "Room details"}</p>
+                  <p className="bw-room-rate">{roomRateText(room)}</p>
+                  <div className="bw-room-slots">
                   {sessions.map((session, index) => {
                     const slot = getSlot(room, session);
                     const selected = selection?.roomId === room.id && selection.session.id === session.id && selection.date === date;
@@ -944,6 +994,7 @@ function BookingWorkspace() {
                   {availableOnly && sessions.every((session) => !getSlot(room, session).available) && (
                     <p className="bw-room-none">No available sessions<br />on {shortDate(date)}</p>
                   )}
+                  </div>
                 </article>
                 );
               })}
@@ -952,8 +1003,15 @@ function BookingWorkspace() {
 
           {selection && (
             <div className="bw-selection" aria-live="polite">
-              <span>
-                <strong>{selectedRoom?.name}</strong> · {shortDate(selection.date)} · {selection.session.label} · {money(roomTotal)}
+              <span className="bw-selection-copy">
+                <span
+                  className="bw-selection-dot"
+                  style={{ background: (selectedRoom ? roomVisual(selectedRoom)?.color : undefined) || "var(--bw-cyan)" }}
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>{selectedRoom?.name}</strong> · {shortDate(selection.date)} · {selection.session.label} · <b>{money(roomTotal)}</b>
+                </span>
               </span>
               <div className="bw-selection-actions">
                 <button onClick={clearSelection}>Cancel</button>
@@ -1141,7 +1199,7 @@ function BookingWorkspace() {
             <img className="bw-modal-image" src={roomVisual(infoRoom)!.image!} alt={`${infoRoom.name} rehearsal room`} />
           )}
           <p><strong>{[infoRoom.dimensions, infoRoom.capacity ? `Up to ${infoRoom.capacity} people` : ""].filter(Boolean).join(" · ")}</strong></p>
-          {infoRoom.description && <p>{infoRoom.description}</p>}
+          {infoRoom.description && <p>{infoRoom.description.replace(/ÔÇö/g, "—")}</p>}
           <p><strong>Included equipment</strong></p>
           {infoRoom.included_equipment ? (
             <ul className="bw-equipment">

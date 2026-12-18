@@ -93,7 +93,7 @@
 .bw-table table{width:100%;border-collapse:collapse;min-width:720px}
 .bw-table th,.bw-table td{padding:10px 8px;border-bottom:1px solid #e6e9e5;text-align:left;vertical-align:top;font-size:14px}
 .bw-table td small{display:block;color:#5a655c;margin-top:3px}
-.bw-modal{border:0;border-radius:14px;padding:0;margin:auto;inset:0;max-width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;width:100%}
+.bw-modal{border:0;border-radius:16px;padding:0;margin:auto;inset:0;max-width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow-y:auto;overflow-x:hidden;width:100%}
 .bw-modal::backdrop{background:rgba(30,34,32,.35)}
 .bw-modal header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:18px 20px;border-bottom:1px solid #e6e9e5}
 .bw-modal header h2{margin:0}
@@ -612,7 +612,7 @@
 .bw-room-image::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,20,22,0) 45%,rgba(11,20,22,.2));pointer-events:none}
 .bw-room-image.is-empty{display:grid;place-items:center;background:linear-gradient(135deg,var(--bw-cyan-soft),var(--bw-sage))}
 .bw-room-image.is-empty span{font-size:34px;font-weight:700;letter-spacing:-.04em;color:var(--bw-cyan-deep);opacity:.55}
-.bw-modal-image{display:block;width:100%;max-height:260px;object-fit:cover;border:1px solid var(--bw-line);border-radius:10px;margin-top:14px!important;margin-bottom:16px!important}
+.bw-modal-image{display:block;width:calc(100% - 40px);max-width:calc(100% - 40px);height:240px;object-fit:cover;border:1px solid var(--bw-line);border-radius:12px;margin-top:16px!important;margin-bottom:16px!important}
 
 @media (max-width: 640px){
   .bw .bw-room-image{height:96px}
@@ -864,4 +864,145 @@
   display: grid;
   justify-items: stretch;
   white-space: normal;
+}
+
+
+/* ------------------------------------------------------------------
+   /book UI polish: stepper, toolbar card, quick dates, room cards
+------------------------------------------------------------------- */
+.bw-stepper{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;list-style:none;margin:0 0 22px;padding:0}
+.bw-stepper-item{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--bw-line);border-radius:12px;background:#fff;font-size:13px;font-weight:600;color:var(--bw-muted);transition:border-color .16s ease,background .16s ease,color .16s ease}
+.bw-stepper-item.is-current{border-color:var(--bw-cyan);background:var(--bw-cyan-soft);color:var(--bw-ink);box-shadow:0 4px 14px rgba(0,135,154,.1)}
+.bw-stepper-item.is-done{border-color:#bfe3d1;background:#f3faf6;color:#176846}
+.bw-stepper-num{display:grid;place-items:center;width:24px;height:24px;border-radius:999px;background:var(--bw-paper);border:1px solid var(--bw-line);font-size:11px;font-weight:700;flex-shrink:0}
+.bw-stepper-item.is-current .bw-stepper-num{background:var(--bw-ink);border-color:var(--bw-ink);color:#fff}
+.bw-stepper-item.is-done .bw-stepper-num{background:#1a7f46;border-color:#1a7f46;color:#fff}
+
+.bw-book-toolbar-card{padding:18px 20px;border-radius:14px;margin:0 0 18px}
+.bw-book-toolbar{margin:0!important;align-items:end}
+.bw-book-toolbar label{margin-bottom:0}
+.bw-book-toolbar-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px;margin-top:14px;padding-top:14px;border-top:1px solid var(--bw-line)}
+.bw-book-toolbar-foot p{margin:0}
+.bw-quick-dates{display:inline-flex;flex-wrap:wrap;gap:6px}
+.bw-quick-dates button{padding:6px 13px!important;border:1px solid var(--bw-line)!important;border-radius:999px!important;background:#fff!important;color:var(--bw-muted);font-size:12px;font-weight:600;transition:border-color .15s ease,background .15s ease,color .15s ease}
+.bw-quick-dates button:hover{border-color:var(--bw-cyan)!important;color:var(--bw-ink)}
+.bw-quick-dates button.is-active{border-color:var(--bw-ink)!important;background:var(--bw-ink)!important;color:#fff!important}
+
+.bw-room-grid--booking .bw-room{border-radius:14px;padding:18px 16px;display:flex;flex-direction:column}
+.bw-room-grid--booking .bw-room-image{height:130px;margin:-18px -16px 14px;border-radius:10px 10px 0 0}
+.bw-room-grid--booking .bw-room-head{margin-bottom:6px}
+.bw-room-grid--booking .bw-room>p{margin:0 0 6px}
+.bw-room-grid--booking .bw-room>p.bw-muted{margin-bottom:14px}
+
+.bw-selection-copy{display:inline-flex;align-items:center;gap:12px}
+.bw-selection-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+
+@media (max-width: 1180px){
+  .bw-room-grid--booking{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width: 860px){
+  .bw-stepper{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bw-room-grid--booking{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 560px){
+  .bw-stepper{grid-template-columns:1fr}
+  .bw-room-grid--booking{grid-template-columns:1fr}
+}
+
+
+/* Toolbar alignment & upgraded room cards */
+.bw-book-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 18px;
+}
+.bw-book-toolbar label {
+  flex: 0 1 190px;
+  min-width: 150px;
+}
+.bw-book-toolbar input,
+.bw-book-toolbar select {
+  height: 46px;
+  min-height: 46px;
+}
+.bw-book-toolbar .bw-tabs {
+  margin: 0 0 0 auto !important;
+  height: 46px;
+  align-items: center;
+  padding: 4px;
+}
+.bw-book-toolbar .bw-tabs button {
+  height: 36px;
+  padding: 0 18px !important;
+}
+
+.bw-room-grid--booking {
+  gap: 16px;
+}
+.bw-room-grid--booking .bw-room {
+  border-radius: 16px;
+  padding: 18px 16px;
+  box-shadow: 0 6px 22px rgba(17, 32, 34, 0.05);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.bw-room-grid--booking .bw-room:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(17, 32, 34, 0.09);
+}
+.bw-room-grid--booking .bw-room-image {
+  height: 138px;
+  margin: -18px -16px 14px;
+  border-radius: 12px 12px 0 0;
+}
+.bw-room-photo-tag {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(17, 26, 28, 0.78);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.bw-room:hover .bw-room-photo-tag,
+.bw-room-image:focus-visible .bw-room-photo-tag {
+  opacity: 1;
+  transform: translateY(0);
+}
+.bw-room-specs {
+  margin: 0 0 4px !important;
+  font-size: 12.5px !important;
+  color: var(--bw-muted) !important;
+}
+.bw-room-rate {
+  margin: 0 0 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+  color: var(--bw-ink) !important;
+}
+.bw-room-slots {
+  margin-top: auto;
+  display: grid;
+  gap: 0;
+}
+.bw-room-grid--booking .bw-slot {
+  border-radius: 12px;
+  padding: 14px !important;
+}
+
+@media (max-width: 640px) {
+  .bw-book-toolbar label {
+    flex: 1 1 100%;
+  }
+  .bw-book-toolbar .bw-tabs {
+    margin-left: 0 !important;
+    width: 100%;
+  }
 }
