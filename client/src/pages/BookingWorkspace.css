@@ -93,7 +93,7 @@
 .bw-table table{width:100%;border-collapse:collapse;min-width:720px}
 .bw-table th,.bw-table td{padding:10px 8px;border-bottom:1px solid #e6e9e5;text-align:left;vertical-align:top;font-size:14px}
 .bw-table td small{display:block;color:#5a655c;margin-top:3px}
-.bw-modal{border:0;border-radius:14px;padding:0;max-width:min(680px,calc(100% - 24px));width:100%}
+.bw-modal{border:0;border-radius:14px;padding:0;margin:auto;inset:0;max-width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;width:100%}
 .bw-modal::backdrop{background:rgba(30,34,32,.35)}
 .bw-modal header{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:18px 20px;border-bottom:1px solid #e6e9e5}
 .bw-modal header h2{margin:0}
@@ -653,3 +653,215 @@
 .bw .bw-slot small { line-height: 1.5; }
 @media (max-width: 600px) { .bw .bw-room-image { height: 180px; } }
 
+
+
+/* Empty state & link-buttons in LiveBookings */
+.bw a.bw-primary,
+.bw a.bw-cta-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid var(--bw-ink);
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.bw a.bw-secondary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 18px;
+  border: 1px solid var(--bw-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--bw-ink);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+.bw a.bw-secondary-link:hover {
+  border-color: var(--bw-cyan);
+  background: var(--bw-cyan-soft);
+  color: var(--bw-cyan-deep);
+}
+.bw-empty-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(32px, 5vw, 52px) 24px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5fafb 100%);
+}
+.bw-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: var(--bw-sage);
+  border: 1px solid var(--bw-cyan-line);
+  color: var(--bw-cyan-deep);
+}
+.bw-empty-card h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+.bw-empty-card p {
+  max-width: 44ch;
+  margin: 0;
+}
+.bw-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+
+/* Empty state & link-buttons in LiveBookings */
+.bw a.bw-primary,
+.bw a.bw-cta-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: 1px solid var(--bw-ink);
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.bw a.bw-secondary-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 18px;
+  border: 1px solid var(--bw-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--bw-ink);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+.bw a.bw-secondary-link:hover {
+  border-color: var(--bw-cyan);
+  background: var(--bw-cyan-soft);
+  color: var(--bw-cyan-deep);
+}
+.bw-empty-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(32px, 5vw, 52px) 24px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f5fafb 100%);
+}
+.bw-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: var(--bw-sage);
+  border: 1px solid var(--bw-cyan-line);
+  color: var(--bw-cyan-deep);
+}
+.bw-empty-card h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+.bw-empty-card p {
+  max-width: 44ch;
+  margin: 0;
+}
+.bw-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+
+/* Booking confirmation view */
+.bw-checkout--confirmed {
+  grid-template-columns: minmax(0, 740px);
+  justify-content: center;
+}
+.bw-confirmation-card {
+  border-radius: 16px;
+  padding: clamp(22px, 4vw, 34px);
+  box-shadow: 0 12px 32px rgba(17, 32, 34, 0.06);
+}
+.bw-success-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #e7f7f9 0%, #eef6f0 100%);
+  border: 1px solid var(--bw-cyan-line);
+}
+.bw-success-banner .bw-eyebrow {
+  margin: 0 0 4px;
+  color: #14693a;
+}
+.bw-success-banner h2 {
+  margin: 0 0 4px;
+  font-size: clamp(22px, 3vw, 28px);
+}
+.bw-success-sub {
+  margin: 0;
+  font-size: 14px;
+  color: #34484c;
+}
+.bw-success-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #1a7f46;
+  color: #fff;
+  flex-shrink: 0;
+}
+.bw-confirm-badge {
+  margin-left: auto;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--bw-cyan-line);
+  font-size: 13px;
+  color: var(--bw-ink);
+  white-space: nowrap;
+}
+
+
+/* Keep button icons inline and vertically aligned across .bw actions */
+.bw button:not(.bw-slot):not(.bw-room-title),
+.bw-modal button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.bw-month button {
+  display: grid;
+  justify-items: stretch;
+  white-space: normal;
+}
