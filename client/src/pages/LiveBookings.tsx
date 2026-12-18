@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, CalendarDays, Check, Clock3, MapPin, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, MapPin, ShieldCheck, X } from "lucide-react";
 import { message } from "../utils/api";
 import { roomsApi } from "../api/rooms";
 import { instrumentsApi } from "../api/instruments";
@@ -241,15 +241,25 @@ function makeSession(id: string, name: string, startHour: number, endHour: numbe
     label: `${label(start)} – ${label(end)}`,
   };
 }
-function buildSessions(fixed: boolean, fixedHours: number): Session[] {
+function buildFixedSessions(fixedHours: number): Session[] {
   const duration = Math.min(24, Math.max(1, Math.round(fixedHours)));
   const definitions = [
     { id: "day", name: "Day session", start: 10 },
     { id: "night", name: "Night session", start: 17 },
   ];
   return definitions
-    .map((item) => makeSession(item.id, item.name, item.start, item.start + (fixed ? duration : 6)))
+    .map((item) => makeSession(item.id, item.name, item.start, item.start + duration))
     .filter((session): session is Session => session !== null);
+}
+function flexibleSession(start: number, end: number) {
+  return makeSession("flex-" + start + "-" + end, "Your time", start, end)!;
+}
+function initialFlexibleSession(id: string | null) {
+  const match = /^flex-([0-9]{1,2})-([0-9]{1,2})$/.exec(id || "");
+  if (match && Number(match[1]) < Number(match[2]) && Number(match[2]) <= 24) {
+    return flexibleSession(Number(match[1]), Number(match[2]));
+  }
+  return flexibleSession(10, 11);
 }
 function slotState(
   room: Room,
@@ -445,6 +455,7 @@ function BookingWorkspace() {
   const initialRoom = useRef(params.get("room"));
   const initialDate = useRef(params.get("date"));
   const initialSession = useRef(params.get("session"));
+  const [range, setRange] = useState(() => initialFlexibleSession(initialSession.current));
   const autoSelected = useRef(false);
 
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -471,6 +482,13 @@ function BookingWorkspace() {
   availabilityRef.current = availability;
   const firstRevision = useRef(true);
   const monthRun = useRef(0);
+  const prevStep = useRef<Step>(step);
+
+  useEffect(() => {
+    if (prevStep.current === step) return;
+    prevStep.current = step;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [step]);
 
   const timezone = settings?.studio_timezone || "Australia/Melbourne";
   const today = useMemo(() => zoneToday(timezone), [timezone]);
@@ -478,7 +496,7 @@ function BookingWorkspace() {
   const fixed = asBool(settings?.is_fixed_hours);
   const fixedHours = asNumber(settings?.fixed_booking_hours, 6);
   const maxDate = useMemo(() => addDays(today, BOOKING_WINDOW_DAYS), [today]);
-  const sessions = useMemo(() => buildSessions(fixed, fixedHours), [fixed, fixedHours]);
+  const sessions = useMemo(() => fixed ? buildFixedSessions(fixedHours) : [range], [fixed, fixedHours, range]);
   const monthDays = useMemo(() => Array.from({ length: BOOKING_WINDOW_DAYS + 1 }, (_, index) => addDays(today, index)), [today]);
   const shownRooms = useMemo(
     () => (filter ? rooms.filter((room) => String(room.id) === filter || room.slug === filter) : rooms),
@@ -502,7 +520,7 @@ function BookingWorkspace() {
         const matched = roomList.find((room) => String(room.id) === requestedRoom || room.slug === requestedRoom);
         if (matched) setFilter(String(matched.id));
         if (!date) setDate(zoneToday(nextSettings.studio_timezone || "Australia/Melbourne"));
-        if (!nextSettings.is_user_panel_visible) setError("User bookings are currently unavailable. Please contact the studio.");
+        if (!asBool(nextSettings.is_user_panel_visible)) setError("User bookings are currently unavailable. Please contact the studio.");
       })
       .catch((cause) => { if (live) setError(message(cause)); });
     return () => { live = false; };
@@ -511,10 +529,11 @@ function BookingWorkspace() {
 
   useEffect(() => {
     const next = new URLSearchParams(params);
-    if (filter) next.set("room", filter); else next.delete("room");
+    const requestedRoom = selection ? String(selection.roomId) : filter;
+    if (requestedRoom) next.set("room", requestedRoom); else next.delete("room");
     if (date) next.set("date", date); else next.delete("date");
     if (selection && step === "board") next.set("session", selection.session.id); else next.delete("session");
-    if (next.toString() !== params.toString()) setParams(next, { replace: true });
+    if (next.toString() !== params.toString()) setParams(next, { replace: true, state: { keepScroll: true } });
     // params is intentionally omitted; this effect owns the URL updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, date, selection, step]);
@@ -638,6 +657,7 @@ function BookingWorkspace() {
     if (!state || state.loading) return "Checking availability";
     if (state.error) return "Availability unavailable";
     const free = sessions.filter((session) => getSlot(room, session).available).length;
+    if (!fixed) return free ? "Available for your time" : getSlot(room, range).label;
     return free ? `${free} of ${sessions.length} available` : "Fully booked";
   };
   const daySummary = useMemo(() => {
@@ -683,14 +703,10 @@ function BookingWorkspace() {
     setStep("board");
   }
 
-  function updateSelectionTime(startHour: number, endHour: number) {
-    if (!selection) return;
-    const original = selection.session;
-    const updated = makeSession(original.id, original.name, startHour, endHour);
-    if (!updated) return;
-    setSelection({ ...selection, session: updated });
-    setHoldExpiresAt(Date.now() + HOLD_MINUTES * 60_000);
-    setError("");
+  function changeRange(start: number, end: number) {
+    autoSelected.current = true;
+    clearSelection();
+    setRange(flexibleSession(start, end));
   }
 
   function beginBooking() {
@@ -807,6 +823,26 @@ function BookingWorkspace() {
                 {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
               </select>
             </label>
+            {!fixed && (
+              <>
+                <label>Start time
+                  <select value={range.startHour} onChange={(event) => {
+                    const start = Number(event.target.value);
+                    changeRange(start, Math.min(24, start + range.duration));
+                  }}>
+                    {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{label(time(hour))}</option>)}
+                  </select>
+                </label>
+                <label>End time
+                  <select value={range.endHour} onChange={(event) => changeRange(range.startHour, Number(event.target.value))}>
+                    {Array.from({ length: 24 - range.startHour }, (_, index) => {
+                      const hour = range.startHour + index + 1;
+                      return <option key={hour} value={hour}>{label(time(hour))}{hour === 24 ? " (midnight)" : ""}</option>;
+                    })}
+                  </select>
+                </label>
+              </>
+            )}
             <div className="bw-tabs" aria-label="Calendar view">
               {(["Day", "Month"] as CalendarView[]).map((value) => (
                 <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>{value}</button>
@@ -814,12 +850,12 @@ function BookingWorkspace() {
             </div>
           </div>
           <p className="bw-muted" style={{ marginTop: -8, marginBottom: 14 }}>
-            {sessions.map((session) => `${session.name} ${session.label}`).join(" · ")} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone} time · Prices are estimates until the studio confirms your booking.
+            {fixed ? sessions.map((session) => `${session.name} ${session.label}`).join(" · ") : "Choose your start and end times in whole hours"} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone} time · Prices are estimates until the studio confirms your booking.
           </p>
 
           <div className="bw-availability-summary" aria-live="polite">
             <p className="bw-availability-count">
-              <strong>{daySummary.free} of {daySummary.total} session{daySummary.total === 1 ? "" : "s"} available</strong>
+              <strong>{daySummary.free} of {daySummary.total} {fixed ? "session" : "room"}{daySummary.total === 1 ? "" : "s"} available</strong>
               <span className="bw-summary-date"><CalendarDays size={14} aria-hidden="true" />{shortDate(date)}</span>
               {daySummary.free === 0 && <span className="bw-availability-none">— try another date or room</span>}
               {monthFetching && <span className="bw-muted">Checking month…</span>}
@@ -850,12 +886,12 @@ function BookingWorkspace() {
                     key={day}
                     className={classes}
                     aria-pressed={day === date}
-                    aria-label={`${niceDate(day)}, ${info.checking ? "checking availability" : info.free === 0 ? "fully booked" : `${info.free} of ${info.total} sessions available`}`}
+                    aria-label={`${niceDate(day)}, ${info.checking ? "checking availability" : info.free === 0 ? "no availability for this time" : `${info.free} of ${info.total} ${fixed ? "sessions" : "rooms"} available`}`}
                     onClick={() => { setDate(day); setView("Day"); setSelection(null); setError(""); }}
                   >
                     <strong>{compactDate(day)}</strong>
                     <span>{weekday(day)}</span>
-                    <span className="bw-month-status">{info.checking ? "Checking…" : info.free === 0 ? "Fully booked" : `${info.free} of ${info.total} free`}</span>
+                    <span className="bw-month-status">{info.checking ? "Checking…" : info.free === 0 ? "No availability" : `${info.free} of ${info.total} free`}</span>
                     <span className="bw-month-bar" aria-hidden="true"><span style={{ width: `${info.total ? Math.round((info.free / info.total) * 100) : 0}%` }} /></span>
                   </button>
                 );
@@ -905,7 +941,7 @@ function BookingWorkspace() {
                       </div>
                     );
                   })}
-                  {availableOnly && roomAvailabilityText(room) === "Fully booked" && (
+                  {availableOnly && sessions.every((session) => !getSlot(room, session).available) && (
                     <p className="bw-room-none">No available sessions<br />on {shortDate(date)}</p>
                   )}
                 </article>
@@ -929,33 +965,33 @@ function BookingWorkspace() {
       )}
 
       {settings && panelVisible && step !== "board" && selection && (
-        <div className="bw-checkout">
-          <aside>
-            <p className="bw-eyebrow">YOUR SESSION</p>
-            <SessionSummary
-              roomName={selectedRoom?.name || "Room"}
-              roomMeta={selectedRoom?.dimensions}
-              date={selection.date}
-              time={selection.session.label}
-              roomPrice={roomTotal}
-              instrumentTotal={instrumentTotal}
-              total={grandTotal}
-            />
-            <div className="bw-aside-meta">
-              <p><CalendarDays size={14} aria-hidden="true" /> {niceDate(selection.date)}</p>
-              <p><Clock3 size={14} aria-hidden="true" /> {selection.session.label} ({timezone})</p>
-              <p><MapPin size={14} aria-hidden="true" /> {selectedRoom?.name}{selectedRoom?.dimensions ? ` · ${selectedRoom.dimensions}` : ""}</p>
-              <p><ShieldCheck size={14} aria-hidden="true" /> Availability is checked again when you confirm.</p>
-            </div>
-            {step !== "confirmation" && (
+        <div className={step === "confirmation" ? "bw-checkout bw-checkout--confirmed" : "bw-checkout"}>
+          {step !== "confirmation" && (
+            <aside>
+              <p className="bw-eyebrow">YOUR SESSION</p>
+              <SessionSummary
+                roomName={selectedRoom?.name || "Room"}
+                roomMeta={selectedRoom?.dimensions}
+                date={selection.date}
+                time={selection.session.label}
+                roomPrice={roomTotal}
+                instrumentTotal={instrumentTotal}
+                total={grandTotal}
+              />
+              <div className="bw-aside-meta">
+                <p><CalendarDays size={14} aria-hidden="true" /> {niceDate(selection.date)}</p>
+                <p><Clock3 size={14} aria-hidden="true" /> {selection.session.label} ({timezone})</p>
+                <p><MapPin size={14} aria-hidden="true" /> {selectedRoom?.name}{selectedRoom?.dimensions ? ` · ${selectedRoom.dimensions}` : ""}</p>
+                <p><ShieldCheck size={14} aria-hidden="true" /> Availability is checked again when you confirm.</p>
+              </div>
               <p className={holdExpired ? "bw-error" : "bw-muted"}>
                 Selection hold {holdExpired ? "expired" : `expires in ${Math.ceil(holdRemaining / 60_000)} minute${Math.ceil(holdRemaining / 60_000) === 1 ? "" : "s"}`}.
               </p>
-            )}
-            <p className="bw-muted">Room and instrument prices shown here are estimates. The studio confirms the final total when the booking is created.</p>
-          </aside>
+              <p className="bw-muted">Room and instrument prices shown here are estimates. The studio confirms the final total when the booking is created.</p>
+            </aside>
+          )}
 
-          <article className="bw-card">
+          <article className={step === "confirmation" ? "bw-card bw-confirmation-card" : "bw-card"}>
             {step === "details" && (
               <form onSubmit={(event) => { event.preventDefault(); setStep("payment"); setError(""); }}>
                 <p className="bw-eyebrow">BOOKING DETAILS</p>
@@ -964,39 +1000,6 @@ function BookingWorkspace() {
                   <label>Email<input value={holderEmail} readOnly /></label>
                   <label>Name<input value={holderName || "Your account"} readOnly /></label>
                 </div>
-
-                {!fixed && selection.session.id && (
-                  <fieldset className="bw-fieldset">
-                    <legend>Session time</legend>
-                    <p className="bw-muted">Flexible hours are enabled. You can shorten the session inside the {selection.session.name.toLowerCase()} window.</p>
-                    <div className="bw-field-grid">
-                      <label>
-                        Start
-                        <select
-                          value={String(selection.session.startHour)}
-                          onChange={(event) => {
-                            const startHour = Number(event.target.value);
-                            updateSelectionTime(startHour, Math.max(startHour + 1, selection.session.endHour));
-                          }}
-                        >
-                          {Array.from({ length: selection.session.duration }, (_, index) => selection.session.startHour + index).map((hour) => (
-                            <option key={hour} value={hour}>{label(time(hour))}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        End
-                        <select value={String(selection.session.endHour)} onChange={(event) => updateSelectionTime(selection.session.startHour, Number(event.target.value))}>
-                          {Array.from({ length: 24 - selection.session.startHour }, (_, index) => selection.session.startHour + index + 1).map((hour) => {
-                            const candidate = makeSession(selection.session.id, selection.session.name, selection.session.startHour, hour);
-                            const blocked = !candidate || (selectedAvailability?.booked_slots || []).some((slot) => overlaps(candidate.start, candidate.end, slot.start_time, slot.end_time));
-                            return <option key={hour} value={hour} disabled={blocked || hour > 23}>{label(time(hour))}{blocked ? " (conflict)" : ""}</option>;
-                          })}
-                        </select>
-                      </label>
-                    </div>
-                  </fieldset>
-                )}
 
                 <fieldset className="bw-fieldset">
                   <legend>Instruments <span className="bw-optional">(optional)</span></legend>
@@ -1087,9 +1090,21 @@ function BookingWorkspace() {
 
             {step === "confirmation" && confirmation && (
               <div className="bw-confirmation">
-                <p className="bw-eyebrow">BOOKING CONFIRMED</p>
-                <h2>See you in the room.</h2>
-                <p className="bw-confirm-ref">Reference <strong>{confirmation.booking_code}</strong></p>
+                <div className="bw-success-banner" role="status" aria-live="polite">
+                  <span className="bw-success-icon" aria-hidden="true">
+                    <CheckCircle2 size={24} />
+                  </span>
+                  <div>
+                    <p className="bw-eyebrow">BOOKING CONFIRMED</p>
+                    <h2>Your session is booked!</h2>
+                    <p className="bw-success-sub">
+                      See you in {confirmation.room_name} on {niceDate(confirmation.booking_date)}.
+                    </p>
+                  </div>
+                  <span className="bw-confirm-badge">
+                    Ref: <strong>{confirmation.booking_code}</strong>
+                  </span>
+                </div>
                 <SessionSummary
                   roomName={confirmation.room_name}
                   roomMeta={confirmation.room_dimensions}
@@ -1103,15 +1118,15 @@ function BookingWorkspace() {
                   status={confirmation.status}
                 />
                 <div className="bw-confirm-details">
+                  <p><strong>Location</strong><span>36 Hutton Street, Dandenong VIC 3175</span></p>
                   <p><strong>Duration</strong><span>{confirmation.duration_hours ?? Math.max(0, hourOf(confirmation.end_time) - hourOf(confirmation.start_time))} hour(s)</span></p>
                   <p><strong>Holder</strong><span>{holderName || "—"} · {confirmation.user_email || holderEmail || "—"}</span></p>
                   <p><strong>Instruments</strong><span>{confirmation.instruments?.length ? confirmation.instruments.map((item) => `${item.name} × ${item.quantity}`).join(", ") : "None selected"}</span></p>
                   <p><strong>Notes</strong><span>{confirmation.notes || "None"}</span></p>
                   <p><strong>Created</strong><span>{formatDateTime(confirmation.created_at, timezone)}</span></p>
-                  <p><strong>Need help?</strong><span>Contact the studio from your account page.</span></p>
                 </div>
                 <div className="bw-actions">
-                  <button className="bw-primary" onClick={() => navigate("/account/bookings")}>Manage booking <ArrowUpRight size={16} aria-hidden="true" /></button>
+                  <button className="bw-primary" onClick={() => navigate("/account/bookings")}>Manage my bookings <ArrowUpRight size={16} aria-hidden="true" /></button>
                   <button onClick={startAnotherBooking}>Book another session</button>
                 </div>
               </div>
@@ -1134,7 +1149,7 @@ function BookingWorkspace() {
             </ul>
           ) : <p className="bw-muted">No equipment details provided.</p>}
           <p><strong>Rates</strong> {roomRateText(infoRoom)}</p>
-          <p>Session times: {sessions.map((session) => session.label).join(" · ")}.</p>
+          {fixed ? <p>Session times: {sessions.map((session) => session.label).join(" · ")}.</p> : <p>Flexible booking in whole-hour increments.</p>}
           <p className="bw-muted">Times are shown in {timezone}. Final pricing is confirmed when you book.</p>
         </Modal>
       )}
@@ -1233,10 +1248,24 @@ function BookingList() {
       {items === null && !error && <p role="status">Loading bookings…</p>}
 
       {items !== null && visible.length === 0 && (
-        <div className="bw-card">
+        <div className="bw-card bw-empty-card">
+          <span className="bw-empty-icon" aria-hidden="true">
+            <CalendarDays size={24} />
+          </span>
           <h2>{tab === "Upcoming" ? "No upcoming bookings yet." : "No booking history yet."}</h2>
-          <p className="bw-muted">When you make a booking, it will appear here.</p>
-          <Link to="/book" className="bw-primary" style={{ display: "inline-block", marginTop: 12, textDecoration: "none" }}>Find a session →</Link>
+          <p className="bw-muted">
+            {tab === "Upcoming"
+              ? "When you book a rehearsal room, your session details and booking code will appear here."
+              : "Past, completed, and cancelled sessions will appear here."}
+          </p>
+          <div className="bw-empty-actions">
+            <Link to="/book" className="bw-primary bw-cta-link">
+              Find a session <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+            <Link to="/rooms" className="bw-secondary-link">
+              Explore rooms <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       )}
 
