@@ -28,7 +28,6 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -101,14 +100,6 @@ function Modal({ title, close, children }: { title: string; close: () => void; c
 export function ProfilePopup({ close }: { close: () => void }) {
   const session = useAuthSession();
   const dialog = useRef<HTMLDialogElement>(null);
-  const key = "band-booth-profile-" + (session?.user.id || "anon");
-  const [profile, setLocalProfile] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) || "null");
-      if (saved && typeof saved.name === "string" && typeof saved.phone === "string") return { name: saved.name, phone: saved.phone };
-    } catch { /* Fall back to the account details. */ }
-    return { name: session?.user.name || "", phone: "" };
-  });
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   useEffect(() => {
@@ -130,18 +121,9 @@ export function ProfilePopup({ close }: { close: () => void }) {
       <div><p className="section-label">YOUR ACCOUNT</p><h2 id="profile-title">Your profile.</h2></div>
       <button type="button" className="profile-close" aria-label="Close profile" onClick={close}><X size={22} /></button>
     </div>
-    <div className="profile-identity"><span className="auth-avatar" aria-hidden="true">{(session.user.name || session.user.email).slice(0, 2).toUpperCase()}</span><div><strong>Account email</strong><p>{session.user.email}</p></div></div>
-    <form className="auth-form" onSubmit={event => {
-      event.preventDefault();
-      try { localStorage.setItem(key, JSON.stringify(profile)); setMessage("Profile saved on this device."); }
-      catch { setMessage("Unable to save on this device. Please try again."); }
-    }}>
-      <div className="auth-field"><label htmlFor="profile-name">Name</label><div className="auth-input"><UserRound size={17} aria-hidden="true" /><input id="profile-name" required autoComplete="name" maxLength={100} value={profile.name} onChange={event => setLocalProfile({ ...profile, name: event.target.value })} /></div></div>
-      <p className="auth-hint">Profile changes are saved on this device during the demo.</p>
-      <button className="button button-coral" type="submit">Save profile <ArrowUpRight size={18} /></button>
-      <p role="status" className="profile-status">{message}</p>
-    </form>
-    <div className="profile-footer"><Link className="text-link" to="/account" onClick={close}>Account</Link><Link className="text-link" to="/account/bookings" onClick={close}>My bookings <ArrowUpRight size={16} /></Link><button className="auth-signout" disabled={pending} onClick={signOut}><LogOut size={16} />{pending ? "Signing out..." : "Sign out"}</button></div>
+    <div className="profile-identity"><span className="auth-avatar" aria-hidden="true">{session.user.email.slice(0, 2).toUpperCase()}</span><div><strong>Account email</strong><p>{session.user.email}</p></div></div>
+    {message && <p role="alert" className="profile-status">{message}</p>}
+    <div className="profile-footer"><Link className="text-link" to="/account" onClick={close}>Account</Link>{session.user.role === "user" && <Link className="text-link" to="/account/bookings" onClick={close}>My bookings <ArrowUpRight size={16} /></Link>}<button className="auth-signout" disabled={pending} onClick={signOut}><LogOut size={16} />{pending ? "Signing out..." : "Sign out"}</button></div>
   </dialog>, document.body);
 }
 
