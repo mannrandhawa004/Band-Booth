@@ -1,4 +1,5 @@
 import axios from "axios";
+import { authApi } from "../api/auth";
 import { useSyncExternalStore } from "react";
 
 export type AuthMode = "signin" | "signup";
@@ -13,7 +14,7 @@ type BackendUser = {
 type AuthUser = BackendUser & { name: string };
 
 type BackendSession = { token: string; user: BackendUser };
-type Session = { user: AuthUser };
+type Session = { user: AuthUser; token: string };
 
 type ApiResponse<T = unknown> = {
   success: boolean;
@@ -23,11 +24,6 @@ type ApiResponse<T = unknown> = {
 
 export class AuthError extends Error {}
 
-const api = axios.create({
-  baseURL: (import.meta.env.VITE_API_URL?.trim() || "/api").replace(/\/+$/, ""),
-  timeout: 15_000,
-  headers: { Accept: "application/json" },
-});
 
 const SESSION_KEY = "band-booth-auth-session";
 const listeners = new Set<() => void>();
@@ -42,8 +38,8 @@ function setSession(session: Session | null) {
 
 function updateStoredSession(session: BackendSession | null) {
   try {
-    if (session) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    else window.sessionStorage.removeItem(SESSION_KEY);
+    if (session) window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else window.localStorage.removeItem(SESSION_KEY);
   } catch {
     // The session can still be used in memory if browser storage is unavailable.
   }
@@ -59,7 +55,7 @@ function getExpiry(token: string) {
   }
 }
 
-function openBackendSession(session: BackendSession | undefined, expectedRole?: BackendRole) {
+function openBackendSession(session: BackendSession | undefined, expectedRole?: BackendRole, persist = true) {
   const { token, user } = session ?? {};
   if (
     typeof token !== "string" ||
@@ -80,23 +76,25 @@ function openBackendSession(session: BackendSession | undefined, expectedRole?: 
   function checkExpiry() {
     const remaining = expiresAt - Date.now();
     if (remaining <= 0) {
-      updateStoredSession(null);
-      setSession(null);
+      if (currentSession?.token === token) {
+        updateStoredSession(null);
+        setSession(null);
+      }
       return;
     }
     expiryTimer = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
   }
 
   const profile = { ...user, name: user.email.split("@")[0] };
-  updateStoredSession({ token, user });
+  if (persist) updateStoredSession({ token, user });
   checkExpiry();
-  setSession({ user: profile });
+  setSession({ user: profile, token });
   return profile;
 }
 
-async function post<T = unknown>(path: string, body: object) {
+async function post<T = unknown>(request: () => Promise<{ data: ApiResponse<T> }>) {
   try {
-    const { data } = await api.post<ApiResponse<T>>(path, body);
+    const { data } = await request();
     if (data?.success !== true) {
       throw new AuthError(data?.message || "The account service returned an unexpected response.");
     }
@@ -110,23 +108,27 @@ async function post<T = unknown>(path: string, body: object) {
   }
 }
 
+export function getAuthToken() {
+  return currentSession?.token ?? null;
+}
+
 export async function sendSignupOtp(email: string) {
-  return post("/user/auth/signup/send-otp", { email: email.trim() });
+  return post(() => authApi.sendOtp<ApiResponse>(email.trim()));
 }
 
 export async function verifySignupOtp(email: string, otp: string) {
-  return post("/user/auth/signup/verify-otp", { email: email.trim(), otp });
+  return post(() => authApi.verifyOtp<ApiResponse>(email.trim(), otp));
 }
 
 export async function createSignupPassword(email: string, password: string, confirmPassword: string) {
-  return post("/user/auth/signup/create-password", { email: email.trim(), password, confirmPassword });
+  return post(() => authApi.createPassword<ApiResponse>(email.trim(), password, confirmPassword));
 }
 
 export async function signInAuth(email: string, password: string) {
   const credentials = { email: email.trim(), password };
   let data: BackendSession | undefined;
   try {
-    const response = await api.post<ApiResponse<BackendSession>>("/user/auth/login", credentials);
+    const response = await authApi.login<ApiResponse<BackendSession>>("user", credentials);
     if (response.data?.success !== true) {
       throw new AuthError(response.data?.message || "The account service returned an unexpected response.");
     }
@@ -135,7 +137,7 @@ export async function signInAuth(email: string, password: string) {
     if (axios.isAxiosError<ApiResponse>(error) &&
         error.response?.status === 403 &&
         error.response.data?.message === "Access denied: user role required") {
-      data = (await post<BackendSession>("/admin/auth/login", credentials)).data;
+      data = (await post<BackendSession>(() => authApi.login<ApiResponse<BackendSession>>("admin", credentials))).data;
     } else if (axios.isAxiosError<ApiResponse>(error)) {
       throw new AuthError(error.response?.data?.message || (error.response
         ? "We couldn't complete that request. Please try again."
@@ -155,23 +157,28 @@ export async function signOutAuth() {
   setSession(null);
 }
 
-async function restoreSession() {
+function restoreSession() {
   try {
-    const stored = window.sessionStorage.getItem(SESSION_KEY);
-    if (stored && openBackendSession(JSON.parse(stored))) return;
+    const stored = window.localStorage.getItem(SESSION_KEY);
+    if (stored && openBackendSession(JSON.parse(stored), undefined, false)) return;
   } catch {
     // An unreadable stored session is treated as signed out.
   }
-  updateStoredSession(null);
+  window.clearTimeout(expiryTimer);
+  setSession(null);
+}
 
-  if (currentSession === undefined) setSession(null);
+function handleStorage(event: StorageEvent) {
+  if (event.storageArea !== window.localStorage || (event.key !== SESSION_KEY && event.key !== null)) return;
+  restoreSession();
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!hasRequestedSession) {
     hasRequestedSession = true;
-    void restoreSession();
+    window.addEventListener("storage", handleStorage);
+    restoreSession();
   }
   return () => { listeners.delete(listener); };
 }

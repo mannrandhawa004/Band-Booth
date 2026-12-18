@@ -3756,3 +3756,4 @@ footer[id] {
 .contact-address-link:hover {
   color: var(--color-coral-ink);
 }
+.room-visual > img { width: 100%; height: 100%; object-fit: cover; }

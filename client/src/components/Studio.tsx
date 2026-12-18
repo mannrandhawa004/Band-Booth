@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ChevronDown, Maximize2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { DAY_RATE, EXTRAS, GALLERY, ROOMS, ROOM_VIDEOS, type Room } from "../data";
+import { EXTRAS, GALLERY, ROOMS, ROOM_VIDEOS } from "../data";
 import { asset } from "../utils/asset";
+import { message } from "../utils/api";
+import { roomsApi } from "../api/rooms";
 import AutoVideo from "./AutoVideo";
 import { ArcGallery } from "./ui/arc-gallery";
 import { Reveal, SectionLabel } from "./shared";
@@ -232,9 +234,38 @@ export function Gallery({
   );
 }
 
+type ApiRoom = { id: number; name: string; slug: string; day_price: string | number; night_weekend_price: string | number; pricing_mode: string; hourly_rate: string | number | null };
+type PriceRow = { id: string; name: string; color: string; day: string; night: string; image: string | null; sort: number };
+
 export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
-  const [hovered, setHovered] = useState<Room | null>(null);
+  const [hovered, setHovered] = useState<PriceRow | null>(null);
+  const [apiRows, setApiRows] = useState<PriceRow[] | null>(null);
+  const [ratesError, setRatesError] = useState("");
   const preview = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    roomsApi.list<ApiRoom>()
+      .then(rooms => {
+        if (!active) return;
+        setApiRows(rooms.map(room => {
+          const visual = ROOMS.find(r => room.slug === r.id || room.slug === r.id + "-room");
+          return {
+            id: String(room.id),
+            name: room.name,
+            color: visual?.color || "#888",
+            day: room.pricing_mode === "hourly" ? `${Number(room.hourly_rate ?? 0).toFixed(2)} AUD/hr` : `$${Number(room.day_price).toFixed(2)}`,
+            night: room.pricing_mode === "hourly" ? `${Number(room.hourly_rate ?? 0).toFixed(2)} AUD/hr` : `$${Number(room.night_weekend_price).toFixed(2)}`,
+            image: visual?.image ?? null,
+            sort: Number(visual?.number ?? 99),
+          };
+        }).sort((a, b) => a.sort - b.sort));
+      })
+      .catch(error => { if (active) setRatesError(message(error)); });
+    return () => { active = false; };
+  }, []);
+
+  const rows = apiRows ?? [];
 
   function placePreview(event: { clientX: number; clientY: number }) {
     const element = preview.current;
@@ -251,7 +282,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
   }
 
   function warmPreviews() {
-    ROOMS.forEach((room) => {
+    rows.forEach((room) => {
       if (!room.image) return;
       const image = new Image();
       image.src = room.image;
@@ -281,9 +312,12 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
             Straight-up rates.
           </h2>
           <p className="pricing-intro">
-            Full sessions from $70. PA and air-con included.
+            Explore current rehearsal room rates.
           </p>
-          <div className="price-table-scroll" onMouseEnter={warmPreviews}>
+          {ratesError && <p role="alert">Unable to load room rates. {ratesError}</p>}
+          {!apiRows && !ratesError && <p role="status">Loading room rates?</p>}
+          {apiRows && apiRows.length === 0 && <p>No rooms are currently available.</p>}
+          {apiRows && apiRows.length > 0 && <div className="price-table-scroll" onMouseEnter={warmPreviews}>
             <table className="price-table">
               <caption className="sr-only">
                 Rehearsal room prices in Australian dollars per session
@@ -299,9 +333,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
                 </tr>
               </thead>
               <tbody>
-                {[...ROOMS]
-                  .sort((a, b) => Number(a.number) - Number(b.number))
-                  .map((room) => (
+                {rows.map((room) => (
                     <tr
                       key={room.id}
                       className={
@@ -325,8 +357,8 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
                           {room.name}
                         </span>
                       </th>
-                      <td>${DAY_RATE}</td>
-                      <td>${room.nightRate}</td>
+                      <td>{room.day}</td>
+                      <td>{room.night}</td>
                       <td>
                         <button
                           className="table-book"
@@ -340,7 +372,7 @@ export function Pricing({ onBook }: { onBook: (roomId?: string) => void }) {
                   ))}
               </tbody>
             </table>
-          </div>
+          </div>}
           <details className="gear-details">
             <summary>
               <span>Session times &amp; equipment hire</span>
