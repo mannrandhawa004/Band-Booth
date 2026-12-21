@@ -938,22 +938,22 @@
 }
 
 .bw-room-grid--booking {
-  gap: 16px;
+  gap: 14px;
 }
 .bw-room-grid--booking .bw-room {
-  border-radius: 16px;
-  padding: 18px 16px;
-  box-shadow: 0 6px 22px rgba(17, 32, 34, 0.05);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 4px 16px rgba(17, 32, 34, 0.05);
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 .bw-room-grid--booking .bw-room:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(17, 32, 34, 0.09);
+  box-shadow: 0 12px 26px rgba(17, 32, 34, 0.08);
 }
 .bw-room-grid--booking .bw-room-image {
-  height: 138px;
-  margin: -18px -16px 14px;
-  border-radius: 12px 12px 0 0;
+  height: 100px;
+  margin: -14px -14px 10px;
+  border-radius: 10px 10px 0 0;
 }
 .bw-room-photo-tag {
   position: absolute;
@@ -1005,4 +1005,110 @@
     margin-left: 0 !important;
     width: 100%;
   }
+}
+
+
+/* Spacious 3-col room grid & booked-slots hint */
+.bw-room-grid--booking {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bw-room-booked-hint {
+  margin: 0 0 12px !important;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f8f2e8;
+  border: 1px solid #e6d6bc;
+  color: #74511a !important;
+  font-size: 11.5px !important;
+  line-height: 1.45;
+}
+@media (max-width: 1020px) {
+  .bw-room-grid--booking {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .bw-room-grid--booking {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* User-friendly room & slot cards */
+.bw-room-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bw-room-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.bw-room-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 6px;
+}
+.bw-room-meta-pills span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bw-paper);
+  border: 1px solid var(--bw-line);
+  font-size: 11px;
+  color: var(--bw-muted);
+}
+.bw .bw-room-info-link {
+  padding: 2px 8px !important;
+  border: 1px solid var(--bw-cyan-line) !important;
+  border-radius: 999px !important;
+  background: var(--bw-cyan-soft) !important;
+  color: var(--bw-cyan-deep);
+  font-size: 11px;
+  font-weight: 600;
+}
+.bw .bw-room-info-link:hover {
+  background: #d3f1f5 !important;
+}
+.bw-room-grid--booking .bw-room-rate {
+  margin: 0 0 10px !important;
+  font-size: 12px !important;
+}
+.bw-room-grid--booking .bw-gap {
+  margin: 8px 2px;
+  font-size: 10.5px;
+}
+.bw-room-grid--booking .bw-slot-time {
+  font-size: 15px;
+}
+.bw-room-grid--booking .bw-slot-price {
+  font-size: 18px;
+}
+.bw .bw-room-grid--booking .bw-slot.bw-slot--available,
+.bw .bw-room-grid--booking .bw-slot.bw-slot--unavailable,
+.bw .bw-room-grid--booking .bw-slot.bw-slot--selected {
+  min-height: 92px;
+  padding: 10px 12px !important;
+  gap: 5px;
+}
+.bw .bw-room-grid--booking .bw-slot.bw-slot--unavailable {
+  background: #f5f7f7;
+  border: 1px solid #dde4e5;
+}
+.bw .bw-room-grid--booking .bw-slot.bw-slot--available .bw-slot-cta {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--bw-cyan-line);
+  font-size: 11.5px;
+}
+.bw .bw-room-grid--booking .bw-slot.bw-slot--selected .bw-slot-cta {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 179, 198, 0.22);
+  border: 1px solid rgba(143, 227, 236, 0.45);
+  font-size: 11.5px;
 }

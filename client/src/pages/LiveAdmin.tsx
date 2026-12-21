@@ -6,12 +6,13 @@ import {
   Clock3,
   DollarSign,
   DoorOpen,
-  Mail,
+  LayoutGrid,
   Music2,
   RefreshCw,
   Search,
   Settings as SettingsIcon,
   SlidersHorizontal,
+  Table2,
   X,
 } from "lucide-react";
 import { message } from "../utils/api";
@@ -121,6 +122,7 @@ function Feedback({ error, notice }: { error: string; notice?: string }) {
 function Bookings() {
   const [items, setItems] = useState<Booking[] | null>(null);
   const [selected, setSelected] = useState<Booking | null>(null);
+  const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [filter, setFilter] = useState({ date: "", status: "", query: "" });
   const { ask, view } = useAppDialog();
   const [error, setError] = useState("");
@@ -163,6 +165,11 @@ function Bookings() {
   }
 
   async function change(id: number, status: string) {
+    const current = (items || []).find((b) => b.id === id) || (selected?.id === id ? selected : null);
+    if (current?.status === "cancelled") {
+      setError("Cancelled bookings cannot be changed.");
+      return;
+    }
     let reason = "";
     if (status === "cancelled") {
       const result = await ask({
@@ -323,6 +330,24 @@ function Bookings() {
               <h2>Bookings</h2>
               <p>Review reservations, inspect instrument add-ons, or update booking status.</p>
             </div>
+            <div className="live-chart-switch" role="group" aria-label="Bookings layout">
+              <button
+                type="button"
+                aria-pressed={viewMode === "table"}
+                onClick={() => setViewMode("table")}
+              >
+                <Table2 size={14} aria-hidden="true" />
+                Table
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "grid"}
+                onClick={() => setViewMode("grid")}
+              >
+                <LayoutGrid size={14} aria-hidden="true" />
+                Grid
+              </button>
+            </div>
           </div>
 
           {items === null && !error && (
@@ -336,48 +361,105 @@ function Bookings() {
             <p className="live-empty">No bookings match your filters.</p>
           )}
 
-          <div className="live-list">
-            {visible?.map((b) => (
-              <article
-                className={`live-card live-booking-card${selected?.id === b.id ? " is-selected" : ""}`}
-                key={b.id}
-              >
-                <div className="live-card-heading">
-                  <div>
-                    <span className="live-code-pill">{b.booking_code}</span>
-                    <h3>{b.room_name}</h3>
-                  </div>
-                  <div className="live-heading-right">
+          {visible && visible.length > 0 && viewMode === "table" && (
+            <div className="live-card live-table-card">
+              <div className="live-table-wrap">
+                <table className="live-table">
+                  <thead>
+                    <tr>
+                      <th>Code</th>
+                      <th>Room</th>
+                      <th>Customer</th>
+                      <th>Date &amp; time</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((b) => (
+                      <tr key={b.id} className={selected?.id === b.id ? "is-selected" : undefined}>
+                        <td>
+                          <span className="live-code-pill">{b.booking_code}</span>
+                        </td>
+                        <td>
+                          <strong>{b.room_name}</strong>
+                        </td>
+                        <td className="live-table-email">{b.user_email}</td>
+                        <td>
+                          <strong>{String(b.booking_date).slice(0, 10)}</strong>
+                          <small className="live-table-sub">
+                            {b.start_time.slice(0, 5)} – {b.end_time.slice(0, 5)}
+                          </small>
+                        </td>
+                        <td>
+                          <strong>{money(b.total_price)}</strong>
+                        </td>
+                        <td>
+                          <select
+                            className={"live-table-select " + b.status}
+                            aria-label={`Status for ${b.booking_code}`}
+                            disabled={busy || b.status === "cancelled"}
+                            value={b.status}
+                            onChange={(e) => void change(b.id, e.target.value)}
+                          >
+                            {["pending", "confirmed", "completed", "cancelled"].map((v) => (
+                              <option key={v} value={v}>
+                                {v[0].toUpperCase() + v.slice(1)}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="live-table-action">
+                          <button
+                            type="button"
+                            className="live-secondary live-table-btn"
+                            onClick={() => void detail(b.id)}
+                          >
+                            {selected?.id === b.id ? "Selected" : "View"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {visible && visible.length > 0 && viewMode === "grid" && (
+            <div className="live-booking-grid">
+              {visible.map((b) => (
+                <article
+                  className={`live-card live-booking-grid-card${selected?.id === b.id ? " is-selected" : ""}`}
+                  key={b.id}
+                >
+                  <div className="live-card-heading">
+                    <div>
+                      <span className="live-code-pill">{b.booking_code}</span>
+                      <h3>{b.room_name}</h3>
+                    </div>
                     <strong className="live-price">{money(b.total_price)}</strong>
-                    <span className={"live-status " + b.status}>{b.status}</span>
                   </div>
-                </div>
-                <div className="live-meta-row">
-                  <span>
-                    <Mail size={14} aria-hidden="true" />
+                  <p className="live-muted live-grid-email" title={b.user_email}>
                     {b.user_email}
-                  </span>
-                  <span>
-                    <CalendarDays size={14} aria-hidden="true" />
-                    {String(b.booking_date).slice(0, 10)}
-                  </span>
-                  <span>
-                    <Clock3 size={14} aria-hidden="true" />
-                    {b.start_time.slice(0, 5)} – {b.end_time.slice(0, 5)}
-                  </span>
-                </div>
-                <div className="live-card-actions">
-                  <button
-                    type="button"
-                    className="live-secondary"
-                    onClick={() => void detail(b.id)}
-                  >
-                    {selected?.id === b.id ? "Selected" : "View details"}
-                  </button>
-                  <label className="live-inline">
-                    <span>Status</span>
+                  </p>
+                  <p className="live-muted">
+                    {String(b.booking_date).slice(0, 10)} · {b.start_time.slice(0, 5)} – {b.end_time.slice(0, 5)}
+                  </p>
+                  <div className="live-card-actions">
+                    <button
+                      type="button"
+                      className="live-secondary live-table-btn"
+                      onClick={() => void detail(b.id)}
+                    >
+                      {selected?.id === b.id ? "Selected" : "View"}
+                    </button>
                     <select
-                      disabled={busy}
+                      className={"live-table-select " + b.status}
+                      style={{ marginLeft: "auto" }}
+                      aria-label={`Status for ${b.booking_code}`}
+                      disabled={busy || b.status === "cancelled"}
                       value={b.status}
                       onChange={(e) => void change(b.id, e.target.value)}
                     >
@@ -387,11 +469,11 @@ function Bookings() {
                         </option>
                       ))}
                     </select>
-                  </label>
-                </div>
-              </article>
-            ))}
-          </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
 
         {selected && (
@@ -448,18 +530,22 @@ function Bookings() {
               </div>
             </div>
 
-            <div className="live-detail-actions">
-              {selected.status !== "confirmed" && (
-                <button
-                  type="button"
-                  className="live-primary"
-                  disabled={busy}
-                  onClick={() => void change(selected.id, "confirmed")}
-                >
-                  Confirm booking
-                </button>
-              )}
-              {selected.status !== "cancelled" && (
+            {selected.status === "cancelled" ? (
+              <p className="live-muted" role="status" style={{ marginTop: 12 }}>
+                This booking is cancelled and can no longer be changed.
+              </p>
+            ) : (
+              <div className="live-detail-actions">
+                {selected.status !== "confirmed" && (
+                  <button
+                    type="button"
+                    className="live-primary"
+                    disabled={busy}
+                    onClick={() => void change(selected.id, "confirmed")}
+                  >
+                    Confirm booking
+                  </button>
+                )}
                 <button
                   type="button"
                   className="live-secondary live-danger-btn"
@@ -468,8 +554,8 @@ function Bookings() {
                 >
                   Cancel booking
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </aside>
         )}
       </div>
@@ -534,6 +620,7 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
     status: "active",
     pricing_mode: "flat_session",
   });
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -548,15 +635,22 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
     load().catch((e) => setError(message(e)));
   }, [kind]);
 
+  function resetForm() {
+    setEditing(null);
+    setDraft({ status: "active", pricing_mode: "flat_session" });
+    setImageFile(null);
+  }
+
   async function edit(id: number) {
     setError("");
     try {
       const r = await (kind === "rooms" ? roomsApi : instrumentsApi).adminDetail(id);
       const item = r.data.data;
       setEditing(id);
+      setImageFile(null);
       setDraft(
         Object.fromEntries(
-          fields[kind].map((key) => [key, item[key] == null ? "" : String(item[key])]),
+          [...fields[kind], "image_url"].map((key) => [key, item[key] == null ? "" : String(item[key])]),
         ),
       );
     } catch (e) {
@@ -570,22 +664,17 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
     setError("");
     setNotice("");
     try {
-      const payload: Record<string, string | number | null> = {};
+      const payload = new FormData();
       for (const key of fields[kind]) {
         const value = draft[key] ?? "";
-        if (numeric.has(key)) {
-          if (value !== "") payload[key] = Number(value);
-          else if (editing !== null && (key === "hourly_rate" || key === "capacity")) {
-            payload[key] = null;
-          }
-        } else if (value !== "" || (editing !== null && key !== "category")) {
-          payload[key] = value;
-        }
+        if (value === "" && !(editing !== null && (key === "hourly_rate" || key === "capacity"))) continue;
+        payload.append(key, value);
       }
+      if (imageFile) payload.append("image", imageFile);
+
       if (editing === null) await (kind === "rooms" ? roomsApi : instrumentsApi).create(payload);
       else await (kind === "rooms" ? roomsApi : instrumentsApi).update(editing, payload);
-      setEditing(null);
-      setDraft({ status: "active", pricing_mode: "flat_session" });
+      resetForm();
       setNotice("Changes saved.");
       await load();
     } catch (err) {
@@ -602,10 +691,7 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
     try {
       await (kind === "rooms" ? roomsApi : instrumentsApi).remove(item.id);
       setNotice("Deleted successfully.");
-      if (editing === item.id) {
-        setEditing(null);
-        setDraft({ status: "active", pricing_mode: "flat_session" });
-      }
+      if (editing === item.id) resetForm();
       await load();
     } catch (e) {
       setError(message(e));
@@ -666,7 +752,7 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
 
           {items === null && !error && (
             <div className="live-card">
-              <p className="live-muted">Loading…</p>
+              <p className="live-muted">Loading...</p>
             </div>
           )}
           {items?.length === 0 && <p className="live-empty">No {kind} found.</p>}
@@ -678,22 +764,36 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
                 key={item.id}
               >
                 <div className="live-card-heading">
-                  <div>
-                    <h3>{item.name}</h3>
-                    <span className="live-muted">
-                      {kind === "rooms"
-                        ? [
-                            item.dimensions ? String(item.dimensions) : "Dimensions not set",
-                            item.capacity ? `Up to ${String(item.capacity)} people` : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")
-                        : [
-                            item.category ? String(item.category) : "Equipment",
-                            `Total: ${String(item.total_quantity ?? 0)}`,
-                            `Maintenance: ${String(item.maintenance_quantity ?? 0)}`,
-                          ].join(" · ")}
-                    </span>
+                  <div className="live-item-lead">
+                    {item.image_url ? (
+                      <img className="live-item-thumb" src={String(item.image_url)} alt="" loading="lazy" />
+                    ) : (
+                      <span className="live-item-placeholder" aria-hidden="true">
+                        {kind === "rooms" ? <DoorOpen size={20} /> : <Music2 size={20} />}
+                      </span>
+                    )}
+                    <div>
+                      <h3>{item.name}</h3>
+                      <span className="live-muted">
+                        {kind === "rooms"
+                          ? [
+                              item.dimensions ? String(item.dimensions) : "Dimensions not set",
+                              item.capacity ? `Up to ${String(item.capacity)} people` : "",
+                              item.pricing_mode === "hourly" ? "Hourly" : "Session rate",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : [
+                              item.category ? String(item.category) : "Equipment",
+                              `Available: ${Math.max(0, Number(item.total_quantity ?? 0) - Number(item.maintenance_quantity ?? 0))}/${String(item.total_quantity ?? 0)}`,
+                              Number(item.maintenance_quantity ?? 0) > 0
+                                ? `${String(item.maintenance_quantity)} in maintenance`
+                                : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                      </span>
+                    </div>
                   </div>
                   <div className="live-heading-right">
                     <strong className="live-price">
@@ -747,58 +847,71 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
               <button
                 type="button"
                 className="live-link"
-                onClick={() => {
-                  setEditing(null);
-                  setDraft({ status: "active", pricing_mode: "flat_session" });
-                }}
+                onClick={resetForm}
               >
                 Cancel
               </button>
             )}
           </div>
-          <form className="live-form" onSubmit={save}>
-            {fields[kind].map((key) => (
-              <label key={key}>
-                {labels[key]}
-                {key === "status" || key === "pricing_mode" ? (
-                  <select
-                    value={draft[key] || (key === "status" ? "active" : "flat_session")}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  >
-                    {(key === "pricing_mode"
-                      ? ["flat_session", "hourly"]
-                      : kind === "rooms"
-                        ? ["active", "maintenance", "inactive"]
-                        : ["active", "inactive"]
-                    ).map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                ) : key === "description" || key === "included_equipment" ? (
-                  <textarea
-                    value={draft[key] || ""}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  />
-                ) : (
-                  <input
-                    required={key === "name"}
-                    type={numeric.has(key) ? "number" : "text"}
-                    min={numeric.has(key) ? "0" : undefined}
-                    step={
-                      numeric.has(key)
-                        ? key.includes("price") || key === "hourly_rate"
-                          ? "0.01"
-                          : "1"
-                        : undefined
-                    }
-                    value={draft[key] || ""}
-                    onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                  />
-                )}
-              </label>
-            ))}
-            <button className="live-primary" disabled={busy}>
-              {busy ? "Saving…" : editing === null ? "Create" : "Save changes"}
+          <form className="live-form live-form-grid" onSubmit={save}>
+            {fields[kind].map((key) => {
+              const isFull =
+                key === "name" ||
+                key === "description" ||
+                key === "included_equipment" ||
+                (kind === "instruments" && key === "category");
+              return (
+                <label key={key} className={isFull ? "is-full" : undefined}>
+                  {labels[key]}
+                  {key === "status" || key === "pricing_mode" ? (
+                    <select
+                      value={draft[key] || (key === "status" ? "active" : "flat_session")}
+                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                    >
+                      {(key === "pricing_mode"
+                        ? ["flat_session", "hourly"]
+                        : kind === "rooms"
+                          ? ["active", "maintenance", "inactive"]
+                          : ["active", "inactive"]
+                      ).map((v) => (
+                        <option key={v}>{v}</option>
+                      ))}
+                    </select>
+                  ) : key === "description" || key === "included_equipment" ? (
+                    <textarea
+                      value={draft[key] || ""}
+                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                    />
+                  ) : (
+                    <input
+                      required={key === "name"}
+                      type={numeric.has(key) ? "number" : "text"}
+                      min={numeric.has(key) ? "0" : undefined}
+                      step={
+                        numeric.has(key)
+                          ? key.includes("price") || key === "hourly_rate"
+                            ? "0.01"
+                            : "1"
+                          : undefined
+                      }
+                      value={draft[key] || ""}
+                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                    />
+                  )}
+                </label>
+              );
+            })}
+            <label className="is-full">
+              Image (JPG/PNG/WEBP, max 5MB)
+              <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(e) => setImageFile(e.target.files?.[0] || null)} />
+            </label>
+            {imageFile ? (
+              <p className="live-muted is-full">Selected: {imageFile.name}</p>
+            ) : editing !== null && draft.image_url ? (
+              <p className="live-muted is-full">Current image will be kept unless you upload a new one.</p>
+            ) : null}
+            <button className="live-primary is-full" disabled={busy}>
+              {busy ? "Saving..." : editing === null ? "Create" : "Save changes"}
             </button>
           </form>
         </aside>

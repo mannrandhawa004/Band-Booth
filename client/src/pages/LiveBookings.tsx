@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, MapPin, ShieldCheck, X } from "lucide-react";
 import { message } from "../utils/api";
@@ -405,14 +405,12 @@ function SlotCard({
   session,
   slot,
   selected,
-  timezone,
   rateLabel,
   onSelect,
 }: {
   session: Session;
   slot: SlotState;
   selected: boolean;
-  timezone: string;
   rateLabel: string;
   onSelect: () => void;
 }) {
@@ -433,9 +431,9 @@ function SlotCard({
       <span className="bw-slot-time">{session.label}</span>
       <span className="bw-slot-bottom">
         <span className="bw-slot-price">{money(slot.price)}</span>
-        <span className="bw-slot-cta">{selected ? "Ready to book →" : slot.available ? "Tap to select →" : slot.hint}</span>
+        <span className="bw-slot-cta">{selected ? "Continue →" : slot.available ? "Select →" : slot.hint}</span>
       </span>
-      <small><strong>{rateLabel}</strong> · {session.duration}-hour session · {timezone}</small>
+      <small>{session.duration}h session · {rateLabel}</small>
     </button>
   );
 }
@@ -686,6 +684,14 @@ function BookingWorkspace() {
       setError(slot.reason || "That session is unavailable.");
       return;
     }
+    const alreadySelected =
+      selection?.roomId === room.id &&
+      selection.date === date &&
+      selection.session.id === session.id;
+    if (alreadySelected) {
+      beginBooking();
+      return;
+    }
     setSelection({ roomId: room.id, date, session });
     setHoldExpiresAt(Date.now() + HOLD_MINUTES * 60_000);
     setConfirmation(null);
@@ -885,6 +891,13 @@ function BookingWorkspace() {
             </div>
             <div className="bw-book-toolbar-foot">
               <div className="bw-quick-dates" role="group" aria-label="Quick dates">
+                <button
+                  type="button"
+                  disabled={!date || date <= today}
+                  onClick={() => { setDate(addDays(date || today, -1)); setSelection(null); setError(""); }}
+                >
+                  ‹ Prev day
+                </button>
                 {quickDates.map((item) => (
                   <button
                     key={item.value}
@@ -895,9 +908,34 @@ function BookingWorkspace() {
                     {item.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  disabled={!date || date >= maxDate}
+                  onClick={() => { setDate(addDays(date || today, 1)); setSelection(null); setError(""); }}
+                >
+                  Next day ›
+                </button>
               </div>
+              {!fixed && (
+                <div className="bw-quick-dates" role="group" aria-label="Quick duration">
+                  {[2, 3, 4, 6].map((hours) => {
+                    const nextEnd = Math.min(24, range.startHour + hours);
+                    const isCurrent = range.duration === nextEnd - range.startHour;
+                    return (
+                      <button
+                        key={hours}
+                        type="button"
+                        className={isCurrent ? "is-active" : ""}
+                        onClick={() => changeRange(range.startHour, nextEnd)}
+                      >
+                        {hours}h
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <p className="bw-muted">
-                {fixed ? sessions.map((session) => `${session.name} ${session.label}`).join(" · ") : "Choose your start and end times in whole hours"} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone}
+                {fixed ? sessions.map((session) => `${session.name} ${session.label}`).join(" · ") : "Select your start time & duration"} · Up to {BOOKING_WINDOW_DAYS} days ahead · {timezone}
               </p>
             </div>
           </div>
@@ -971,11 +1009,23 @@ function BookingWorkspace() {
                     )}
                   </button>
                   <div className="bw-room-head">
-                    <button className="bw-room-title" onClick={() => setInfoRoom(room)}>{room.name}</button>
+                    <button className="bw-room-title" onClick={() => setInfoRoom(room)}>
+                      <span className="bw-room-color-dot" style={{ background: visual?.color || "var(--bw-cyan)" }} aria-hidden="true" />
+                      {room.name}
+                    </button>
                     <span className={`bw-room-availability${roomAvailabilityText(room) === "Fully booked" ? " is-none" : ""}`}>{roomAvailabilityText(room)}</span>
                   </div>
-                  <p className="bw-room-specs">{[room.dimensions, room.capacity ? `Up to ${room.capacity} people` : ""].filter(Boolean).join(" · ") || "Room details"}</p>
+                  <div className="bw-room-meta-pills">
+                    {room.dimensions && <span>{room.dimensions}</span>}
+                    {room.capacity && <span>Up to {room.capacity} people</span>}
+                    <button type="button" className="bw-room-info-link" onClick={() => setInfoRoom(room)}>Gear &amp; info</button>
+                  </div>
                   <p className="bw-room-rate">{roomRateText(room)}</p>
+                  {!fixed && (availability[`${room.id}|${date}`]?.booked_slots?.length || 0) > 0 && (
+                    <p className="bw-room-booked-hint">
+                      Booked: {availability[`${room.id}|${date}`]!.booked_slots!.map((slot) => `${label(slot.start_time)}–${label(slot.end_time)}`).join(", ")}
+                    </p>
+                  )}
                   <div className="bw-room-slots">
                   {sessions.map((session, index) => {
                     const slot = getSlot(room, session);
@@ -987,7 +1037,7 @@ function BookingWorkspace() {
                         {previous && !availableOnly && (
                           <p className="bw-gap" aria-hidden="true"><Clock3 size={12} aria-hidden="true" /> {label(previous.end)} – {label(session.start)} · Changeover</p>
                         )}
-                        <SlotCard session={session} slot={slot} selected={selected} timezone={timezone} rateLabel={room.pricing_mode === "hourly" && room.hourly_rate != null ? "Hourly rate" : [0, 6].includes(new Date(date + "T12:00:00Z").getUTCDay()) ? "Weekend rate" : session.endHour > 17 || session.startHour >= 17 ? "Evening rate" : "Weekday day rate"} onSelect={() => chooseSlot(room, session)} />
+                        <SlotCard session={session} slot={slot} selected={selected} rateLabel={room.pricing_mode === "hourly" && room.hourly_rate != null ? "Hourly rate" : [0, 6].includes(new Date(date + "T12:00:00Z").getUTCDay()) ? "Weekend rate" : session.endHour > 17 || session.startHour >= 17 ? "Evening rate" : "Weekday day rate"} onSelect={() => chooseSlot(room, session)} />
                       </div>
                     );
                   })}
@@ -1015,7 +1065,7 @@ function BookingWorkspace() {
               </span>
               <div className="bw-selection-actions">
                 <button onClick={clearSelection}>Cancel</button>
-                <button className="bw-primary" onClick={beginBooking}>Book <ArrowUpRight size={16} aria-hidden="true" /></button>
+                <button className="bw-primary" onClick={beginBooking}>Continue to extras <ArrowUpRight size={16} aria-hidden="true" /></button>
               </div>
             </div>
           )}
