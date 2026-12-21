@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -18,6 +19,7 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Reveal, SectionLabel } from "../components/shared";
 import { asset } from "../utils/asset";
+import { api } from "../utils/api";
 import {
   AuthError,
   createSignupPassword,
@@ -135,6 +137,16 @@ export default function AuthPage() {
   const [visiblePassword, setVisiblePassword] = useState<Field | null>(null);
   const [pending, setPending] = useState<"submit" | "resend" | "signout" | null>(null);
   const [notice, setNotice] = useState<Notice | null>(() => location.state?.loginRequired ? { message: "Please sign in to continue your booking." } : null);
+  const [profile, setProfile] = useState<{ id: number | string; email: string; role: string; is_verified: boolean; status: string; created_at?: string } | null>(null);
+
+  useEffect(() => {
+    if (!user) { setProfile(null); return; }
+    let active = true;
+    api.get("/profile")
+      .then((res) => { if (active) setProfile(res.data?.data ?? null); })
+      .catch(() => { /* session/user display still works */ });
+    return () => { active = false; };
+  }, [user?.id, user?.email]);
 
   const isSignup = mode === "signup";
   const copy = isSignup ? SIGNUP_COPY[step] : {
@@ -269,26 +281,26 @@ export default function AuthPage() {
     </div>
   );
 
-  if (user) {
-    return (
-      <AuthLayout>
-        <section className="auth-account-summary" aria-label="Signed-in account">
+  return (
+    <AuthLayout>
+      {user && (
+        <section className="auth-account-summary" aria-label="Signed-in account" style={{ marginBottom: 18 }}>
           <span className="auth-avatar" aria-hidden="true">{initialsFor(user.name, user.email)}</span>
           <div>
-            <strong>{user.name}</strong><p>{user.email}</p>
+            <strong>{profile?.email || user.name}</strong>
+            <p>{profile?.email || user.email}</p>
+            <p className="auth-lead" style={{ margin: "6px 0 0", fontSize: 13 }}>
+              Role: {profile?.role || user.role}
+              {profile?.status ? ` · Status: ${profile.status}` : ""}
+              {profile?.is_verified ? " · Verified" : ""}
+            </p>
             {user.role === "admin" && <Link className="text-link" to="/admin">Admin dashboard</Link>}
           </div>
           <button type="button" className="auth-signout" disabled={!!pending} onClick={signOut}>
             <LogOut size={16} aria-hidden="true" /> Sign out
           </button>
         </section>
-        {message}
-      </AuthLayout>
-    );
-  }
-
-  return (
-    <AuthLayout>
+      )}
       <div className="auth-card">
         <div className="auth-tabs" role="tablist" aria-label="Account access">
           {MODES.map((tab) => (

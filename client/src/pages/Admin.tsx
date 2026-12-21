@@ -1,16 +1,20 @@
 import { useState } from "react";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { CalendarDays, LayoutDashboard, LogOut, ShieldCheck, Users } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import LiveAdmin from "./LiveAdmin";
+import AdminDashboard from "./AdminDashboard";
+import AdminUsers from "./AdminUsers";
 import { signOutAuth, useAccountUser } from "../utils/auth";
 
+type AdminTab = "dashboard" | "bookings" | "users";
 
 export default function AdminPage() {
   const user = useAccountUser();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<AdminTab>("dashboard");
 
-  if (user === undefined) return <p className="page-width admin-session-status" role="status">Checking your session…</p>;
+  if (user === undefined) return <p className="page-width admin-session-status" role="status">Checking your session...</p>;
   if (user === null) return <Navigate to="/account" replace />;
   if (user.role !== "admin") return <Navigate to="/" replace />;
 
@@ -29,7 +33,7 @@ export default function AdminPage() {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map(part => part[0]?.toUpperCase())
+    .map((part) => part[0]?.toUpperCase())
     .join("");
 
   return (
@@ -53,14 +57,32 @@ export default function AdminPage() {
             </Link>
             <button type="button" className="button button-dark admin-signout-btn" onClick={signOut} disabled={pending}>
               <LogOut size={15} aria-hidden="true" />
-              {pending ? "Signing out…" : "Sign out"}
+              {pending ? "Signing out..." : "Sign out"}
             </button>
           </nav>
         </div>
         {error && <p className="page-width admin-bar-error" role="alert">{error}</p>}
       </header>
 
-      <LiveAdmin />
+      <div className="admin-subnav">
+        <div className="page-width admin-subnav-inner">
+          <div className="admin-tabs" role="tablist" aria-label="Admin sections">
+            <button type="button" role="tab" aria-selected={tab === "dashboard"} onClick={() => setTab("dashboard")}>
+              <LayoutDashboard size={16} aria-hidden="true" /> Dashboard
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "bookings"} onClick={() => setTab("bookings")}>
+              <CalendarDays size={16} aria-hidden="true" /> Manage
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "users"} onClick={() => setTab("users")}>
+              <Users size={16} aria-hidden="true" /> Users
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {tab === "dashboard" && <AdminDashboard />}
+      {tab === "bookings" && <LiveAdmin />}
+      {tab === "users" && <AdminUsers />}
     </div>
   );
 }

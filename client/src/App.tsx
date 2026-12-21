@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import {
   BrowserRouter,
@@ -14,6 +15,7 @@ import Nav from "./components/Nav";
 import { Contact } from "./components/Closing";
 const FuzzyCritterFooter = lazy(() => import("./footer/FuzzyCritterFooter"));
 import { createDefaultFooterConfig } from "../shared/footer-data.js";
+import { useAccountUser } from "./utils/auth";
 const BookingPage = lazy(() => import("./pages/LiveBookings").then((module) => ({ default: module.BookingPage })));
 const MyBookings = lazy(() => import("./pages/LiveBookings").then((module) => ({ default: module.MyBookings })));
 import LoadingScreen from "./components/LoadingScreen";
@@ -61,6 +63,23 @@ function AppShell() {
   const footerDefaults = useMemo(() => createDefaultFooterConfig(), []);
   const footerCritters = footerDefaults.critters;
   const [welcome, setWelcome] = useState<string | null>(null);
+  const [signedOutToast, setSignedOutToast] = useState(false);
+  const user = useAccountUser();
+  const prevUser = useRef(user);
+
+  useEffect(() => {
+    if (prevUser.current && user === null) {
+      setWelcome(null);
+      setSignedOutToast(true);
+    }
+    prevUser.current = user;
+  }, [user]);
+
+  useEffect(() => {
+    if (!signedOutToast || !ready) return;
+    const timer = window.setTimeout(() => setSignedOutToast(false), 4500);
+    return () => window.clearTimeout(timer);
+  }, [signedOutToast, ready]);
 
   const welcomeName = location.state?.welcomeName;
   useEffect(() => {
@@ -193,7 +212,20 @@ function AppShell() {
         )}
       </div>
 
-      <div className="welcome-region" role="status">{ready && (location.pathname === "/" || standaloneAdmin) && welcome && <div className="welcome-toast">Welcome back, {welcome}!</div>}</div>
+      <div className="welcome-region" role="status" aria-live="polite">
+        {ready && (location.pathname === "/" || standaloneAdmin) && welcome && (
+          <div className="welcome-toast">
+            <CheckCircle2 size={17} aria-hidden="true" />
+            <span>Welcome back, {welcome}!</span>
+          </div>
+        )}
+        {ready && signedOutToast && (
+          <div className="welcome-toast">
+            <CheckCircle2 size={17} aria-hidden="true" />
+            <span>You have been logged out successfully.</span>
+          </div>
+        )}
+      </div>
       <PhotoViewer
         index={activePhoto}
         onChange={setActivePhoto}

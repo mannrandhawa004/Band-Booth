@@ -88,17 +88,17 @@ footer[id] {
   overflow-x: clip;
 }
 .inner-page {
-  padding-top: 90px;
+  padding-top: 80px;
 }
 .inner-page > section:first-child {
-  padding-top: 56px;
+  padding-top: 38px;
 }
 .page-width {
-  width: min(1280px, calc(100% - 112px));
+  width: min(1320px, calc(100% - 72px));
   margin-inline: auto;
 }
 .section-space {
-  padding-block: 88px;
+  padding-block: clamp(48px, 5.5vw, 72px);
 }
 .skip-link {
   position: fixed;
@@ -117,9 +117,9 @@ footer[id] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 25px;
-  min-height: 50px;
-  padding: 14px 23px;
+  gap: 20px;
+  min-height: 44px;
+  padding: 11px 20px;
   border: 1px solid transparent;
   border-radius: 2px;
   font-size: 13px;
@@ -189,7 +189,7 @@ footer[id] {
 .display-heading {
   margin: 0;
   font-family: var(--font-body);
-  font-size: clamp(36px, 3.7vw, 52px);
+  font-size: clamp(32px, 3.2vw, 46px);
   font-weight: 450;
   letter-spacing: -0.05em;
   line-height: 1.11;
@@ -219,8 +219,8 @@ footer[id] {
 .brand-logo {
   display: block;
   width: auto;
-  height: 52px;
-  max-width: min(220px, 42vw);
+  height: 46px;
+  max-width: min(210px, 42vw);
   object-fit: contain;
 }
 .brand-link {
@@ -231,7 +231,7 @@ footer[id] {
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
-  height: 92px;
+  height: 78px;
   color: var(--color-ink);
   pointer-events: none;
 }
@@ -239,10 +239,10 @@ footer[id] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  height: 68px;
-  margin-top: 12px;
-  padding: 0 10px 0 18px;
+  gap: 18px;
+  height: 58px;
+  margin-top: 10px;
+  padding: 0 10px 0 16px;
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 999px;
   background:
@@ -459,8 +459,8 @@ footer[id] {
 .hero {
   position: relative;
   isolation: isolate;
-  height: min(94svh, 900px);
-  min-height: 680px;
+  height: min(100svh, 840px);
+  min-height: min(540px, 88svh);
   overflow: hidden;
   background: #1a2224;
   color: var(--color-paper);
@@ -489,10 +489,10 @@ footer[id] {
   flex-direction: column;
   justify-content: flex-end;
   height: 100%;
-  padding-block: 170px 57px;
+  padding-block: clamp(104px, 14svh, 150px) clamp(26px, 4.5svh, 48px);
 }
 .hero-eyebrow {
-  margin: 0 0 21px;
+  margin: 0 0 16px;
   font-size: 9px;
   letter-spacing: 0.14em;
   font-weight: 450;
@@ -500,7 +500,7 @@ footer[id] {
 .hero-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(90px, 12.4vw, 184px);
+  font-size: clamp(68px, 10.8vw, 164px);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 0.88;
@@ -513,18 +513,18 @@ footer[id] {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 25px;
-  margin-top: 28px;
+  gap: 24px;
+  margin-top: clamp(18px, 3svh, 28px);
 }
 .hero-bottom h2 {
-  font-size: 24px;
+  font-size: clamp(19px, 1.8vw, 24px);
   font-weight: 400;
   letter-spacing: -0.6px;
   margin: 0;
   line-height: 1.4;
 }
 .hero-bottom .button {
-  gap: 37px;
+  gap: 28px;
 }
 
 .studio-section {
@@ -2221,7 +2221,7 @@ footer[id] {
     display: block;
   }
   .hero {
-    min-height: 650px;
+    min-height: min(560px, 86svh);
   }
   .hero-eyebrow {
     font-size: 8px;
@@ -2353,8 +2353,8 @@ footer[id] {
   }
   .hero {
     height: 92svh;
-    min-height: 690px;
-    max-height: 900px;
+    min-height: min(540px, 88svh);
+    max-height: 860px;
   }
   .hero-image {
     object-position: 53% center;
@@ -3453,7 +3453,8 @@ footer[id] {
 .auth-account-summary p { overflow-wrap: anywhere; font-size: 13px; color: var(--color-muted); }
 .auth-account-summary .auth-signout { margin: 0 0 0 auto; }
 .welcome-region { position: fixed; z-index: 1001; right: 16px; bottom: 20px; max-width: calc(100% - 32px); pointer-events: none; }
-.welcome-toast { padding: 14px 20px; border-left: 4px solid var(--color-coral); background: var(--color-ink); color: white; border-radius: 6px; box-shadow: 0 10px 30px #231f2033; overflow-wrap: anywhere; }
+.welcome-toast { display: inline-flex; align-items: center; gap: 10px; padding: 14px 20px; border-left: 4px solid var(--color-coral); background: var(--color-ink); color: white; border-radius: 8px; box-shadow: 0 12px 32px rgba(17, 32, 34, 0.24); font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.welcome-toast svg { color: var(--color-coral); flex-shrink: 0; }
 
 .admin-shell { min-height: 100dvh; background: var(--color-paper); }
 .admin-bar { position: sticky; top: 0; z-index: 40; padding-block: 12px; background: rgba(246, 248, 248, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-line); }
@@ -3874,4 +3875,40 @@ footer[id] {
   .studio-rooms-pills {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* Top admin subnav tabs (Dashboard | Manage | Users) */
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 10px;
+}
+.admin-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+.admin-tabs button:hover {
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border-color: var(--color-line);
+}
+.admin-tabs button[aria-selected="true"] {
+  color: var(--color-paper);
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  box-shadow: 0 4px 12px rgba(35, 31, 32, 0.14);
 }

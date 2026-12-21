@@ -12,9 +12,8 @@ export default defineConfig(({ mode }) => {
   const { BAND_BOOTH_API_TARGET } = loadEnv(mode, process.cwd(), "BAND_BOOTH_");
   const target = BAND_BOOTH_API_TARGET?.trim() || "http://localhost:5000";
   const proxy = {
-    "/api/settings": { target, changeOrigin: true },
-    "/api/user": { target, changeOrigin: true },
-    "/api/admin": { target, changeOrigin: true },
+    "/api": { target, changeOrigin: true },
+    "/uploads": { target, changeOrigin: true },
   };
 
   return {
