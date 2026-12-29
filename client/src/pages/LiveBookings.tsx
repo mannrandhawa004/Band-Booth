@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, MapPin, ShieldCheck, X } from "lucide-react";
-import { message } from "../utils/api";
+import { message, type PaginationMeta } from "../utils/api";
 import { roomsApi } from "../api/rooms";
 import { instrumentsApi } from "../api/instruments";
 import { bookingsApi } from "../api/bookings";
@@ -1165,6 +1165,7 @@ function BookingWorkspace() {
                 <div className="bw-total-row bw-total-row-muted"><span>Instruments</span><strong>{money(instrumentTotal)}</strong></div>
                 <div className="bw-total-row bw-total-row-grand"><span>Estimated total</span><strong>{money(grandTotal)} AUD</strong></div>
 
+                {error && <p role="alert" className="bw-error" style={{ marginTop: 14 }}>{error}</p>}
                 <div className="bw-actions">
                   <button type="button" onClick={() => { setStep("board"); setError(""); }}>Back</button>
                   <button className="bw-primary" type="submit" disabled={holdExpired}>Continue to confirmation →</button>
@@ -1261,6 +1262,11 @@ function BookingWorkspace() {
           <p className="bw-muted">Times are shown in {timezone}. Final pricing is confirmed when you book.</p>
         </Modal>
       )}
+      {error && (
+        <div className="bw-toast-region" aria-live="assertive">
+          <p role="alert" className="bw-error bw-toast-error">{error}</p>
+        </div>
+      )}
     </>
   );
 }
@@ -1275,6 +1281,8 @@ export function MyBookings() {
 
 function BookingList() {
   const [items, setItems] = useState<Booking[] | null>(null);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [page, setPage] = useState(1);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"Upcoming" | "History">("Upcoming");
@@ -1287,9 +1295,11 @@ function BookingList() {
   const timezone = settings?.studio_timezone || "Australia/Melbourne";
   const today = useMemo(() => zoneToday(timezone), [timezone]);
 
-  async function load() {
+  async function load(targetPage = page) {
     try {
-      setItems(await bookingsApi.list<Booking>());
+      const res = await bookingsApi.listPage<Booking>({ page: targetPage, limit: 25 });
+      setItems(res.items);
+      setPagination(res.pagination);
     } catch (cause) {
       setError(message(cause));
     }
@@ -1297,15 +1307,16 @@ function BookingList() {
 
   useEffect(() => {
     let live = true;
-    Promise.all([settingsApi.user(), bookingsApi.list<Booking>()])
-      .then(([settingsResponse, bookings]) => {
+    Promise.all([settingsApi.user(), bookingsApi.listPage<Booking>({ page, limit: 25 })])
+      .then(([settingsResponse, bookingsRes]) => {
         if (!live) return;
         setSettings((settingsResponse.data.data || {}) as Settings);
-        setItems(bookings);
+        setItems(bookingsRes.items);
+        setPagination(bookingsRes.pagination);
       })
       .catch((cause) => { if (live) setError(message(cause)); });
     return () => { live = false; };
-  }, []);
+  }, [page]);
 
   async function showDetails(id: number) {
     setDetailsPending(id);
@@ -1424,6 +1435,32 @@ function BookingList() {
         })}
       </div>
 
+      {pagination && pagination.total_pages > 1 && (
+        <div className="bw-pagination">
+          <span className="bw-muted">
+            Page {pagination.page} of {pagination.total_pages} · {pagination.total} total
+          </span>
+          <div className="bw-pagination-actions">
+            <button
+              type="button"
+              className="bw-ghost"
+              disabled={pending || pagination.page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              ‹ Previous
+            </button>
+            <button
+              type="button"
+              className="bw-ghost"
+              disabled={pending || pagination.page >= pagination.total_pages}
+              onClick={() => setPage((p) => Math.min(pagination.total_pages, p + 1))}
+            >
+              Next ›
+            </button>
+          </div>
+        </div>
+      )}
+
       {selected && (
         <Modal title="Booking details" close={() => setSelected(null)}>
           <div className="bw-card-head" style={{ marginBottom: 12 }}>
@@ -1477,6 +1514,11 @@ function BookingList() {
           </div>
           <p className="bw-muted">Cancellation is recorded by the studio. Contact the venue if you need to change the session instead.</p>
         </Modal>
+      )}
+      {error && (
+        <div className="bw-toast-region" aria-live="assertive">
+          <p role="alert" className="bw-error bw-toast-error">{error}</p>
+        </div>
       )}
     </>
   );
