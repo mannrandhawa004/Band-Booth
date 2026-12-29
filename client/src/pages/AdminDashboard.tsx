@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -9,7 +9,9 @@ import {
   DoorOpen,
   Music2,
   RefreshCw,
+  Settings2,
   Users,
+  X,
 } from "lucide-react";
 import {
   Area,
@@ -25,8 +27,57 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api, message } from "../utils/api";
+import { api, getAll, message } from "../utils/api";
+import { bookingsApi } from "../api/bookings";
+import { roomsApi } from "../api/rooms";
+import { settingsApi } from "../api/settings";
 import "./LiveAdmin.css";
+
+type Room = {
+  id: number;
+  name: string;
+  status: string;
+};
+
+type AdminBooking = {
+  id: number;
+  booking_code: string;
+  room_id: number;
+  room_name: string;
+  user_id: number;
+  user_email: string;
+  booking_date: string;
+  start_time: string;
+  end_time: string;
+  duration_hours: number;
+  room_price: number | string;
+  instruments_price: number | string;
+  total_price: number | string;
+  status: string;
+  notes?: string | null;
+  cancelled_by?: string | null;
+  cancellation_reason?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  instruments?: Array<{ instrument_id: number; name: string; quantity: number; unit_price?: number }>;
+};
+
+type SettingsMap = Record<string, unknown> & {
+  is_user_panel_visible?: boolean | string;
+  is_fixed_hours?: boolean | string;
+  fixed_booking_hours?: number | string;
+  studio_timezone?: string;
+};
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const REVENUE_STATUSES = ["confirmed", "completed"];
+const num = (value: number | string | null | undefined) => Number(value || 0);
+const isRevenueStatus = (status: string) => REVENUE_STATUSES.includes(status);
+const dateDayOfWeek = (iso: string) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // Mon = 0
+};
+const asBool = (value: unknown) => value === true || value === "true" || value === 1 || value === "1";
 
 type Overview = {
   studio_clock: { date: string; current_hour: number; current_time: string };
@@ -174,39 +225,78 @@ function DashTooltip({
   );
 }
 
+type TrendMetric = "revenue" | "bookings_count" | "cancelled_count" | "hours_booked";
+type RoomMetric = "revenue" | "hours_booked" | "bookings_count";
+
 export default function AdminDashboard() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
-  const [trendMetric, setTrendMetric] = useState<"revenue" | "bookings_count">("revenue");
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [settingsMap, setSettingsMap] = useState<SettingsMap | null>(null);
+  const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  const [trendMetric, setTrendMetric] = useState<TrendMetric>("revenue");
+  const [roomMetric, setRoomMetric] = useState<RoomMetric>("revenue");
+  const [roomFilter, setRoomFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [selectedBooking, setSelectedBooking] = useState<AdminBooking | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const gradientId = useId();
 
-  function defaultRange() {
-    const now = new Date();
-    const from = new Date(now); from.setDate(from.getDate() - 7);
-    const to = new Date(now); to.setDate(to.getDate() + 22);
-    const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    return { from_date: fmt(from), to_date: fmt(to) };
-  }
-
-  async function load(next?: { from_date?: string; to_date?: string }) {
-    setLoading(true);
+  async function openBookingDetail(id: number) {
+    setDetailLoading(true);
     setError("");
     try {
-      const params: Record<string, string> = {};
-      const from = next?.from_date ?? fromDate;
-      const to = next?.to_date ?? toDate;
-      if (from) params.from_date = from;
-      if (to) params.to_date = to;
-      const [overviewRes, analyticsRes] = await Promise.all([
+      const res = await bookingsApi.adminDetail(id);
+      setSelectedBooking(res.data.data as AdminBooking);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  function defaultRange() {
+    const tz = "Australia/Melbourne";
+    let today: string;
+    try {
+      today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+    } catch {
+      today = new Date().toISOString().slice(0, 10);
+    }
+    const shift = (days: number) => {
+      const [y, m, d] = today.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+    };
+    return { from_date: shift(-7), to_date: shift(22) };
+  }
+
+  async function load(next?: { from_date?: string; to_date?: string; room_id?: string }) {
+    setLoading(true);
+    setError("");
+    const from = next?.from_date ?? fromDate;
+    const to = next?.to_date ?? toDate;
+    const roomId = next?.room_id ?? roomFilter;
+    const params: Record<string, string> = {};
+    if (from) params.from_date = from;
+    if (to) params.to_date = to;
+    if (roomId) params.room_id = roomId;
+    try {
+      const [overviewRes, analyticsRes, bookingRows] = await Promise.all([
         api.get("/admin/dashboard/overview"),
         api.get("/admin/dashboard/analytics", { params }),
+        getAll<AdminBooking>("/admin/bookings", params),
       ]);
       setOverview(overviewRes.data.data);
       setAnalytics(analyticsRes.data.data);
+      setBookings(bookingRows);
       const range = analyticsRes.data.data?.range;
       if (range?.from_date) setFromDate(range.from_date);
       if (range?.to_date) setToDate(range.to_date);
@@ -222,36 +312,217 @@ export default function AdminDashboard() {
     setFromDate(d.from_date);
     setToDate(d.to_date);
     void load(d);
+    let live = true;
+    roomsApi.adminList<Room>()
+      .then((items) => { if (live) setRooms(items); })
+      .catch(() => undefined);
+    settingsApi.admin()
+      .then((response) => {
+        if (live) setSettingsMap((response.data.data?.map || {}) as SettingsMap);
+      })
+      .catch(() => undefined);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const studioToday = overview?.studio_clock.date || "";
+  const timezone = settingsMap?.studio_timezone || "Australia/Melbourne";
+
+  function presetRange(kind: "this_month" | "last_month" | "last_30") {
+    let base = studioToday;
+    if (!base) {
+      try {
+        base = new Intl.DateTimeFormat("en-CA", {
+          timeZone: timezone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+      } catch {
+        base = new Date().toISOString().slice(0, 10);
+      }
+    }
+    const [y, m, d] = base.split("-").map(Number);
+    const iso = (dt: Date) => dt.toISOString().slice(0, 10);
+    if (kind === "this_month") {
+      return {
+        from_date: iso(new Date(Date.UTC(y, m - 1, 1))),
+        to_date: iso(new Date(Date.UTC(y, m, 0))),
+      };
+    }
+    if (kind === "last_month") {
+      return {
+        from_date: iso(new Date(Date.UTC(y, m - 2, 1))),
+        to_date: iso(new Date(Date.UTC(y, m - 1, 0))),
+      };
+    }
+    return {
+      from_date: iso(new Date(Date.UTC(y, m - 1, d - 29))),
+      to_date: base,
+    };
+  }
+
+  function applyPreset(kind: "this_month" | "last_month" | "last_30") {
+    const next = presetRange(kind);
+    setFromDate(next.from_date);
+    setToDate(next.to_date);
+    void load({ ...next, room_id: roomFilter });
+  }
+
+  const presetRanges = {
+    this_month: presetRange("this_month"),
+    last_month: presetRange("last_month"),
+    last_30: presetRange("last_30"),
+  };
+  const filteredBookings = useMemo(
+    () => bookings.filter((b) =>
+      (!fromDate || b.booking_date >= fromDate) &&
+      (!toDate || b.booking_date <= toDate) &&
+      (!roomFilter || String(b.room_id) === roomFilter),
+    ),
+    [bookings, fromDate, toDate, roomFilter],
+  );
+  const revenueBookings = useMemo(
+    () => filteredBookings.filter((b) => isRevenueStatus(b.status)),
+    [filteredBookings],
+  );
+  const realisedRevenue = revenueBookings
+    .filter((b) => !studioToday || b.booking_date < studioToday)
+    .reduce((sum, b) => sum + num(b.total_price), 0);
+  const upcomingRevenue = revenueBookings
+    .filter((b) => studioToday && b.booking_date >= studioToday)
+    .reduce((sum, b) => sum + num(b.total_price), 0);
+  const avgBookingValue = revenueBookings.length
+    ? revenueBookings.reduce((sum, b) => sum + num(b.total_price), 0) / revenueBookings.length
+    : 0;
+  const avgDuration = revenueBookings.length
+    ? revenueBookings.reduce((sum, b) => sum + num(b.duration_hours), 0) / revenueBookings.length
+    : 0;
+  const revenuePerHour = analytics?.totals.hours_booked
+    ? analytics.totals.revenue / analytics.totals.hours_booked
+    : 0;
+
+  const cancellationStats = useMemo(() => {
+    const cancelled = filteredBookings.filter((b) => b.status === "cancelled");
+    const trendCancelled = (analytics?.daily_trend || []).reduce((sum, d) => sum + d.cancelled_count, 0);
+    const outcomes = (analytics?.totals.bookings_count || 0) + trendCancelled;
+    const reasons = new Map<string, number>();
+    const leadDays: number[] = [];
+    cancelled.forEach((b) => {
+      const reason = String(b.cancellation_reason || "").trim();
+      if (reason) reasons.set(reason, (reasons.get(reason) || 0) + 1);
+      const createdDay = String(b.created_at || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(createdDay)) {
+        const lead = (Date.parse(`${b.booking_date}T00:00:00Z`) - Date.parse(`${createdDay}T00:00:00Z`)) / 86_400_000;
+        if (lead >= 0) leadDays.push(lead);
+      }
+    });
+    return {
+      count: trendCancelled || cancelled.length,
+      rate: outcomes ? Number(((trendCancelled / outcomes) * 100).toFixed(1)) : 0,
+      lostRevenue: cancelled.reduce((sum, b) => sum + num(b.total_price), 0),
+      byUser: cancelled.filter((b) => b.cancelled_by === "user").length,
+      byAdmin: cancelled.filter((b) => b.cancelled_by === "admin").length,
+      avgLeadDays: leadDays.length
+        ? Number((leadDays.reduce((sum, d) => sum + d, 0) / leadDays.length).toFixed(1))
+        : null,
+      topReasons: Array.from(reasons.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4),
+    };
+  }, [filteredBookings, analytics]);
+
+  const addOnStats = useMemo(() => {
+    const total = revenueBookings.length;
+    const withGear = revenueBookings.filter((b) => num(b.instruments_price) > 0 || (b.instruments?.length || 0) > 0);
+    const gearRevenue = revenueBookings.reduce((sum, b) => sum + num(b.instruments_price), 0);
+    const byInstrument = new Map<string, { units: number; revenue: number }>();
+    revenueBookings.forEach((b) => {
+      (b.instruments || []).forEach((item) => {
+        const current = byInstrument.get(item.name) || { units: 0, revenue: 0 };
+        byInstrument.set(item.name, {
+          units: current.units + num(item.quantity),
+          revenue: current.revenue + num(item.quantity) * num(item.unit_price),
+        });
+      });
+    });
+    return {
+      total,
+      withGear: withGear.length,
+      attachRate: total ? Math.round((withGear.length / total) * 100) : 0,
+      gearRevenue,
+      share: analytics?.totals.revenue ? Math.round((gearRevenue / analytics.totals.revenue) * 100) : 0,
+      top: Array.from(byInstrument.entries())
+        .map(([name, value]) => ({ name, ...value }))
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 5),
+    };
+  }, [revenueBookings, analytics?.totals.revenue]);
+
+  const calendarDemand = useMemo(() => {
+    const sorted = [...(analytics?.daily_trend || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const leadingEmpty = sorted.length > 0 ? dateDayOfWeek(sorted[0].date) : 0;
+    const maxHours = Math.max(1, ...sorted.map((d) => num(d.hours_booked)));
+    const totalHours = sorted.reduce((sum, d) => sum + num(d.hours_booked), 0);
+    const totalBookings = sorted.reduce((sum, d) => sum + num(d.bookings_count), 0);
+    return { sorted, leadingEmpty, maxHours, totalHours, totalBookings };
+  }, [analytics?.daily_trend]);
+
+  const trendMeta: Record<TrendMetric, { label: string; format: (v: number) => string; extra: (d: Analytics["daily_trend"][number]) => string }> = {
+    revenue: {
+      label: "Revenue",
+      format: (v) => money(v),
+      extra: (d) => `${d.bookings_count} booking${d.bookings_count === 1 ? "" : "s"} · ${d.cancelled_count} cancelled · ${d.hours_booked}h`,
+    },
+    bookings_count: {
+      label: "Bookings",
+      format: (v) => `${v} bookings`,
+      extra: (d) => `${money(d.revenue)} · ${d.hours_booked}h`,
+    },
+    cancelled_count: {
+      label: "Cancellations",
+      format: (v) => `${v} cancelled`,
+      extra: (d) => `${d.bookings_count} bookings kept · ${money(d.revenue)}`,
+    },
+    hours_booked: {
+      label: "Hours",
+      format: (v) => `${v} hours`,
+      extra: (d) => `${d.bookings_count} bookings · ${money(d.revenue)}`,
+    },
+  };
+
+  const roomMeta: Record<RoomMetric, { label: string; format: (v: number) => string }> = {
+    revenue: { label: "Revenue", format: (v) => money(v) },
+    hours_booked: { label: "Hours", format: (v) => `${v}h` },
+    bookings_count: { label: "Bookings", format: (v) => `${v} bookings` },
+  };
 
   const trendData = (analytics?.daily_trend || []).map((d) => ({
     ...d,
     tick: shortDay(d.date),
     fullLabel: d.date,
-    extra:
-      trendMetric === "revenue"
-        ? `${d.bookings_count} booking${d.bookings_count === 1 ? "" : "s"} · ${d.hours_booked}h`
-        : `${money(d.revenue)} · ${d.hours_booked}h`,
+    extra: trendMeta[trendMetric].extra(d),
   }));
 
   const roomData = (analytics?.room_performance || []).map((r) => ({
     ...r,
     shortName: r.room_name.replace(" Room", ""),
     color: roomColor(r.room_name),
-    extra: `${r.bookings_count} bookings · ${r.revenue_share_percent}% share`,
+    extra: `${r.hours_booked}h · ${r.bookings_count} bookings · ${r.revenue_share_percent}% revenue · ${r.bookings_share_percent}% bookings · ${r.status}`,
   }));
 
   const splitColors = ["#00b3c6", "#1b3030", "#6b8363"];
   const splitData = (analytics?.day_vs_night_split || []).map((s, idx) => ({
     ...s,
     color: splitColors[idx % splitColors.length],
-    extra: `${money(s.revenue)} · ${s.share_percent}%`,
+    extra: `${money(s.revenue)} · ${s.hours_booked}h · ${s.share_percent}%`,
   }));
   const splitTotal = splitData.reduce((sum, s) => sum + s.bookings_count, 0);
 
+  const peakHourTotal = (analytics?.peak_hours || []).reduce((sum, h) => sum + h.bookings_count, 0);
   const peakData = (analytics?.peak_hours || []).map((h) => ({
     ...h,
-    extra: `${h.bookings_count} booking${h.bookings_count === 1 ? "" : "s"}`,
+    extra: `${h.bookings_count} booking-hour${h.bookings_count === 1 ? "" : "s"} · ${peakHourTotal ? Math.round((h.bookings_count / peakHourTotal) * 100) : 0}% of demand`,
   }));
 
   return (
@@ -266,7 +537,7 @@ export default function AdminDashboard() {
           {overview && (
             <span className="live-clock-pill">
               <Clock3 size={14} aria-hidden="true" />
-              {overview.studio_clock.date} · {overview.studio_clock.current_time} (Melbourne)
+              {overview.studio_clock.date} · {overview.studio_clock.current_time} ({timezone.split("/").pop()?.replace("_", " ") || "Studio time"})
             </span>
           )}
           <button
@@ -322,7 +593,7 @@ export default function AdminDashboard() {
               </div>
               <strong>{overview.bookings.total}</strong>
               <small className="live-stat-sub">
-                Upcoming: {overview.bookings.upcoming} · Active today: {overview.bookings.today_active}
+                Upcoming: {overview.bookings.upcoming} · Active today: {overview.bookings.today_active} · {overview.bookings.total_hours_booked}h booked
               </small>
             </article>
 
@@ -333,7 +604,7 @@ export default function AdminDashboard() {
               </div>
               <strong>{overview.bookings.confirmed} confirmed</strong>
               <small className="live-stat-sub">
-                Pending {overview.bookings.pending} · Completed {overview.bookings.completed} · Cancelled {overview.bookings.cancelled}
+                Pending {overview.bookings.pending} · Completed {overview.bookings.completed} · Cancelled {overview.bookings.cancelled} ({overview.bookings.cancellation_rate_percent}%)
               </small>
             </article>
 
@@ -344,7 +615,7 @@ export default function AdminDashboard() {
               </div>
               <strong>{overview.users.total}</strong>
               <small className="live-stat-sub">
-                Active {overview.users.active} · Suspended {overview.users.suspended} · Archived {overview.users.archived}
+                Active {overview.users.active} · Verified {overview.users.verified} · Suspended {overview.users.suspended} · Archived {overview.users.archived}
               </small>
             </article>
 
@@ -366,7 +637,7 @@ export default function AdminDashboard() {
               </div>
               <strong>{overview.instruments.usable_units} usable</strong>
               <small className="live-stat-sub">
-                {overview.instruments.total_types} types · {overview.instruments.maintenance_units} maintenance · {overview.instruments.out_of_stock_types} out of stock
+                {overview.instruments.active_types}/{overview.instruments.total_types} active types · {overview.instruments.total_units} units · {overview.instruments.maintenance_units} in maintenance · {overview.instruments.out_of_stock_types} out of stock
               </small>
             </article>
           </div>
@@ -383,24 +654,50 @@ export default function AdminDashboard() {
               {overview.recent_bookings.length === 0 ? (
                 <p className="live-empty">No bookings yet.</p>
               ) : (
-                <div className="live-list">
-                  {overview.recent_bookings.map((b) => (
-                    <article className="live-card" key={b.id}>
-                      <div className="live-card-heading">
-                        <div>
-                          <span className="live-code-pill">{b.booking_code}</span>
-                          <h3>{b.room_name}</h3>
-                        </div>
-                        <div className="live-heading-right">
-                          <strong className="live-price">{money(b.total_price)}</strong>
-                          <span className={"live-status " + b.status}>{b.status}</span>
-                        </div>
-                      </div>
-                      <p className="live-muted" style={{ marginTop: 8 }}>
-                        {b.user_email || "—"} · {String(b.booking_date).slice(0, 10)} · {String(b.start_time).slice(0, 5)}–{String(b.end_time).slice(0, 5)}
-                      </p>
-                    </article>
-                  ))}
+                <div className="live-card live-table-card">
+                  <div className="live-table-wrap">
+                    <table className="live-table live-recent-table">
+                      <thead>
+                        <tr>
+                          <th>Booking</th>
+                          <th>Customer</th>
+                          <th>Date &amp; time</th>
+                          <th className="is-num">Total</th>
+                          <th>Status</th>
+                          <th className="live-table-action"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overview.recent_bookings.map((b) => (
+                          <tr key={b.id} className={selectedBooking?.id === b.id ? "is-selected" : undefined}>
+                            <td>
+                              <strong>{b.room_name}</strong>
+                              <small className="live-table-sub">{b.booking_code}</small>
+                            </td>
+                            <td className="live-table-email" title={b.user_email || ""}>{b.user_email || "—"}</td>
+                            <td>
+                              <strong>{String(b.booking_date).slice(0, 10)}</strong>
+                              <small className="live-table-sub">
+                                {String(b.start_time).slice(0, 5)}–{String(b.end_time).slice(0, 5)}
+                              </small>
+                            </td>
+                            <td className="is-num"><strong>{money(b.total_price)}</strong></td>
+                            <td><span className={"live-status " + b.status}>{b.status}</span></td>
+                            <td className="live-table-action">
+                              <button
+                                type="button"
+                                className="live-secondary live-table-btn"
+                                disabled={detailLoading}
+                                onClick={() => void openBookingDetail(b.id)}
+                              >
+                                View
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -464,7 +761,7 @@ export default function AdminDashboard() {
         className="live-card live-filter-bar"
         onSubmit={(e) => {
           e.preventDefault();
-          void load({ from_date: fromDate, to_date: toDate });
+          void load({ from_date: fromDate, to_date: toDate, room_id: roomFilter });
         }}
       >
         <div className="live-filters live-analytics-filters">
@@ -476,9 +773,44 @@ export default function AdminDashboard() {
             To
             <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
           </label>
+          <label>
+            Room
+            <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)}>
+              <option value="">All rooms</option>
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.name}{room.status !== "active" ? ` (${room.status})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="live-filter-actions">
+            <div className="live-preset-row" role="group" aria-label="Quick date presets">
+              {(
+                [
+                  ["this_month", "This month"],
+                  ["last_month", "Last month"],
+                  ["last_30", "Last 30 days"],
+                ] as const
+              ).map(([key, label]) => {
+                const r = presetRanges[key];
+                const active = fromDate === r.from_date && toDate === r.to_date;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`live-preset-btn${active ? " is-active" : ""}`}
+                    aria-pressed={active}
+                    disabled={loading}
+                    onClick={() => applyPreset(key)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
             <button className="live-primary" type="submit" disabled={loading}>
-              {loading ? "Loading..." : "Apply range"}
+              {loading ? "Loading..." : "Apply filters"}
             </button>
           </div>
         </div>
@@ -486,13 +818,16 @@ export default function AdminDashboard() {
 
       {analytics && (
         <>
-          <div className="live-stats live-stats-3">
+          <div className="live-stats">
             <article className="live-stat-card is-cyan">
               <div className="live-stat-head">
                 <span>Range revenue</span>
                 <DollarSign size={16} aria-hidden="true" />
               </div>
               <strong>{money(analytics.totals.revenue)} AUD</strong>
+              <small className="live-stat-sub">
+                Realised {money(realisedRevenue)} · Upcoming {money(upcomingRevenue)}
+              </small>
             </article>
             <article className="live-stat-card is-green">
               <div className="live-stat-head">
@@ -500,6 +835,9 @@ export default function AdminDashboard() {
                 <CalendarDays size={16} aria-hidden="true" />
               </div>
               <strong>{analytics.totals.bookings_count}</strong>
+              <small className="live-stat-sub">
+                {cancellationStats.count} cancelled ({cancellationStats.rate}%) · Avg {money(avgBookingValue)}
+              </small>
             </article>
             <article className="live-stat-card is-ink">
               <div className="live-stat-head">
@@ -507,6 +845,17 @@ export default function AdminDashboard() {
                 <Clock3 size={16} aria-hidden="true" />
               </div>
               <strong>{analytics.totals.hours_booked}h</strong>
+              <small className="live-stat-sub">Avg {avgDuration.toFixed(1)}h per booking</small>
+            </article>
+            <article className="live-stat-card is-amber">
+              <div className="live-stat-head">
+                <span>Revenue / hour</span>
+                <BarChart3 size={16} aria-hidden="true" />
+              </div>
+              <strong>{money(revenuePerHour)}</strong>
+              <small className="live-stat-sub">
+                Add-ons {money(addOnStats.gearRevenue)} ({addOnStats.share}% of range)
+              </small>
             </article>
           </div>
 
@@ -518,20 +867,16 @@ export default function AdminDashboard() {
                   <p className="live-muted">{trendData.length} days in range</p>
                 </div>
                 <div className="live-chart-switch" role="group" aria-label="Trend metric">
-                  <button
-                    type="button"
-                    aria-pressed={trendMetric === "revenue"}
-                    onClick={() => setTrendMetric("revenue")}
-                  >
-                    Revenue
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={trendMetric === "bookings_count"}
-                    onClick={() => setTrendMetric("bookings_count")}
-                  >
-                    Bookings
-                  </button>
+                  {(Object.keys(trendMeta) as TrendMetric[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={trendMetric === key}
+                      onClick={() => setTrendMetric(key)}
+                    >
+                      {trendMeta[key].label}
+                    </button>
+                  ))}
                 </div>
               </div>
               {trendData.length === 0 ? (
@@ -563,11 +908,7 @@ export default function AdminDashboard() {
                     />
                     <Tooltip
                       cursor={{ stroke: "#00868b", strokeWidth: 1, strokeDasharray: "4 4" }}
-                      content={
-                        <DashTooltip
-                          format={trendMetric === "revenue" ? (v) => money(v) : (v) => `${v} bookings`}
-                        />
-                      }
+                      content={<DashTooltip format={trendMeta[trendMetric].format} />}
                     />
                     <Area
                       type="monotone"
@@ -584,53 +925,84 @@ export default function AdminDashboard() {
               )}
             </section>
 
-            <section className="live-card live-chart-card">
+            <section className="live-card live-chart-card live-chart-wide">
               <div className="live-card-heading" style={{ marginBottom: 14 }}>
                 <div>
                   <h3>Room performance</h3>
-                  <p className="live-muted">Revenue by rehearsal room</p>
+                  <p className="live-muted">Compare rooms by {roomMeta[roomMetric].label.toLowerCase()}</p>
                 </div>
-                <span className="live-count-pill">{roomData.length} rooms</span>
+                <div className="live-chart-switch" role="group" aria-label="Room metric">
+                  {(Object.keys(roomMeta) as RoomMetric[]).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={roomMetric === key}
+                      onClick={() => setRoomMetric(key)}
+                    >
+                      {roomMeta[key].label}
+                    </button>
+                  ))}
+                </div>
               </div>
               {roomData.length === 0 ? (
                 <p className="live-empty">No room data.</p>
               ) : (
-                <ResponsiveContainer width="100%" height={220} minWidth={0}>
-                  <BarChart data={roomData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#dce7e4" />
-                    <XAxis
-                      type="number"
-                      tickFormatter={(v) => `$${v}`}
-                      allowDecimals={false}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: "#5d6f6d", fontSize: 11 }}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="shortName"
-                      width={62}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: "#1b3030", fontSize: 12, fontWeight: 600 }}
-                    />
-                    <Tooltip
-                      cursor={{ fill: "rgba(220, 239, 235, 0.45)" }}
-                      content={<DashTooltip format={(v) => money(v)} />}
-                    />
-                    <Bar
-                      dataKey="revenue"
-                      radius={[0, 6, 6, 0]}
-                      barSize={18}
-                      background={{ fill: "#f2f6f5", radius: 6 }}
-                      isAnimationActive={false}
-                    >
-                      {roomData.map((entry) => (
-                        <Cell key={entry.room_id} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
+                <div className="live-room-perf-split">
+                  <ResponsiveContainer width="100%" height={220} minWidth={0}>
+                    <BarChart data={roomData} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
+                      <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="#dce7e4" />
+                      <XAxis
+                        type="number"
+                        tickFormatter={roomMetric === "revenue" ? (v) => `$${v}` : String}
+                        allowDecimals={false}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#5d6f6d", fontSize: 11 }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="shortName"
+                        width={62}
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: "#1b3030", fontSize: 12, fontWeight: 600 }}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "rgba(220, 239, 235, 0.45)" }}
+                        content={<DashTooltip format={roomMeta[roomMetric].format} />}
+                      />
+                      <Bar
+                        dataKey={roomMetric}
+                        radius={[0, 6, 6, 0]}
+                        barSize={18}
+                        background={{ fill: "#f2f6f5", radius: 6 }}
+                        isAnimationActive={false}
+                      >
+                        {roomData.map((entry) => (
+                          <Cell key={entry.room_id} fill={entry.color} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                  <div className="live-table-wrap">
+                    <table className="live-mini-table">
+                      <thead>
+                        <tr><th>Room</th><th>Status</th><th>Hours</th><th>Bookings</th><th>Revenue share</th></tr>
+                      </thead>
+                      <tbody>
+                        {roomData.map((r) => (
+                          <tr key={r.room_id}>
+                            <td><strong>{r.room_name}</strong></td>
+                            <td><span className={`live-status ${r.status}`}>{r.status}</span></td>
+                            <td>{r.hours_booked}h</td>
+                            <td>{r.bookings_count} ({r.bookings_share_percent}%)</td>
+                            <td>{r.revenue_share_percent}% · {money(r.revenue)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
             </section>
 
@@ -678,7 +1050,7 @@ export default function AdminDashboard() {
                         <div>
                           <strong>{s.label}</strong>
                           <small>
-                            {money(s.revenue)} · {s.share_percent}%
+                            {money(s.revenue)} · {s.hours_booked}h · {s.share_percent}%
                           </small>
                         </div>
                         <b>{s.bookings_count}</b>
@@ -731,7 +1103,7 @@ export default function AdminDashboard() {
               )}
             </section>
 
-            <section className="live-card live-chart-card">
+            <section className="live-card live-chart-card live-chart-wide">
               <div className="live-card-heading" style={{ marginBottom: 14 }}>
                 <div>
                   <h3>Top instruments &amp; customers</h3>
@@ -748,7 +1120,10 @@ export default function AdminDashboard() {
                       {analytics.top_instruments.slice(0, 5).map((i, idx) => (
                         <li key={i.instrument_id}>
                           <span className="live-rank-num">{idx + 1}</span>
-                          <strong>{i.name}</strong>
+                          <span className="live-rank-copy">
+                            <strong>{i.name}</strong>
+                            <small>{i.category || "other"} · {i.bookings_count} bookings · {i.total_quantity - i.maintenance_quantity} usable</small>
+                          </span>
                           <span>{i.total_units_booked} units</span>
                         </li>
                       ))}
@@ -764,7 +1139,10 @@ export default function AdminDashboard() {
                       {analytics.top_customers.slice(0, 5).map((c, idx) => (
                         <li key={c.user_id}>
                           <span className="live-rank-num">{idx + 1}</span>
-                          <strong title={c.email}>{c.email}</strong>
+                          <span className="live-rank-copy">
+                            <strong title={c.email}>{c.email}</strong>
+                            <small>{c.status} · {c.bookings_count} bookings · {c.total_hours}h</small>
+                          </span>
                           <span>{money(c.total_spent)}</span>
                         </li>
                       ))}
@@ -774,7 +1152,267 @@ export default function AdminDashboard() {
               </div>
             </section>
           </div>
+
+          <div className="live-section-head" style={{ marginTop: 32 }}>
+            <div>
+              <h2>Operational insights</h2>
+              <p>Cancellations, add-on revenue, demand patterns and studio rules for the selected range.</p>
+            </div>
+          </div>
+
+          <div className="live-charts-grid">
+            <section className="live-card live-chart-card">
+              <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                <div>
+                  <h3>Cancellations</h3>
+                  <p className="live-muted">Lost value, who cancelled, and lead time</p>
+                </div>
+                <span className="live-count-pill">{cancellationStats.count} ({cancellationStats.rate}%)</span>
+              </div>
+              <div className="live-detail-grid live-detail-grid-3">
+                <div>
+                  <span>Lost revenue</span>
+                  <strong>{money(cancellationStats.lostRevenue)}</strong>
+                </div>
+                <div>
+                  <span>By customer</span>
+                  <strong>{cancellationStats.byUser}</strong>
+                </div>
+                <div>
+                  <span>By admin</span>
+                  <strong>{cancellationStats.byAdmin}</strong>
+                </div>
+              </div>
+              {cancellationStats.avgLeadDays != null && (
+                <p className="live-muted" style={{ marginTop: 10 }}>
+                  Average notice: {cancellationStats.avgLeadDays} day{cancellationStats.avgLeadDays === 1 ? "" : "s"} before the session.
+                </p>
+              )}
+              {cancellationStats.topReasons.length > 0 ? (
+                <div className="live-breakdown-list" style={{ marginTop: 12 }}>
+                  {cancellationStats.topReasons.map(([reason, count]) => (
+                    <div className="live-breakdown-row" key={reason}>
+                      <strong>{reason}</strong>
+                      <small className="live-muted">{count} cancellation{count === 1 ? "" : "s"}</small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="live-empty">No cancellation reasons recorded in this range.</p>
+              )}
+            </section>
+
+            <section className="live-card live-chart-card">
+              <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                <div>
+                  <h3>Instrument add-ons</h3>
+                  <p className="live-muted">Attach rate and revenue from hired gear</p>
+                </div>
+                <span className="live-count-pill">{addOnStats.attachRate}% attach rate</span>
+              </div>
+              <div className="live-detail-grid live-detail-grid-3">
+                <div>
+                  <span>With instruments</span>
+                  <strong>{addOnStats.withGear} / {addOnStats.total}</strong>
+                </div>
+                <div>
+                  <span>Add-on revenue</span>
+                  <strong>{money(addOnStats.gearRevenue)}</strong>
+                </div>
+                <div>
+                  <span>Of range revenue</span>
+                  <strong>{addOnStats.share}%</strong>
+                </div>
+              </div>
+              {addOnStats.top.length > 0 ? (
+                <div className="live-breakdown-list" style={{ marginTop: 12 }}>
+                  {addOnStats.top.map((item) => (
+                    <div className="live-breakdown-row" key={item.name}>
+                      <strong>{item.name}</strong>
+                      <small className="live-muted">{item.units} units · {money(item.revenue)}</small>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="live-empty">No instrument add-ons in this range.</p>
+              )}
+            </section>
+
+            <section className="live-card live-chart-card live-chart-wide">
+              <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                <div>
+                  <h3>Room demand by weekday</h3>
+                  <p className="live-muted">Calendar heatmap of booked hours across Monday – Sunday</p>
+                </div>
+                <span className="live-count-pill">
+                  {calendarDemand.totalHours}h · {calendarDemand.totalBookings} bookings
+                </span>
+              </div>
+              {calendarDemand.sorted.length === 0 ? (
+                <p className="live-empty">No calendar demand data in this range.</p>
+              ) : (
+                <>
+                  <div className="live-cal-grid">
+                    {WEEKDAYS.map((day) => (
+                      <div key={day} className="live-cal-head">
+                        {day}
+                      </div>
+                    ))}
+                    {Array.from({ length: calendarDemand.leadingEmpty }).map((_, idx) => (
+                      <div key={`empty-${idx}`} className="live-cal-cell is-empty" aria-hidden="true" />
+                    ))}
+                    {calendarDemand.sorted.map((d) => {
+                      const hours = num(d.hours_booked);
+                      const intensity = hours > 0 ? 0.12 + (hours / calendarDemand.maxHours) * 0.42 : 0;
+                      const isToday = Boolean(studioToday && d.date === studioToday);
+                      return (
+                        <div
+                          key={d.date}
+                          className={`live-cal-cell${isToday ? " is-today" : ""}`}
+                          style={
+                            hours > 0
+                              ? {
+                                  backgroundColor: `rgba(0, 179, 198, ${intensity.toFixed(2)})`,
+                                  borderColor: "rgba(0, 179, 198, 0.34)",
+                                }
+                              : undefined
+                          }
+                          title={`${d.date} (${WEEKDAYS[dateDayOfWeek(d.date)]}): ${hours}h · ${d.bookings_count} booking${d.bookings_count === 1 ? "" : "s"} · ${money(d.revenue)}`}
+                        >
+                          <span className="live-cal-date">{shortDay(d.date)}</span>
+                          <strong className="live-cal-hours">{hours}h</strong>
+                          <small className="live-cal-meta">
+                            {d.bookings_count}b
+                          </small>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="live-cal-legend">
+                    <div className="live-cal-swatches">
+                      <span>Less</span>
+                      {[0, 0.15, 0.28, 0.41, 0.54].map((alpha) => (
+                        <span
+                          key={alpha}
+                          className="live-cal-swatch"
+                          style={{
+                            backgroundColor: alpha === 0 ? "#f3f7f6" : `rgba(0, 179, 198, ${alpha})`,
+                          }}
+                          aria-hidden="true"
+                        />
+                      ))}
+                      <span>More</span>
+                    </div>
+                    <span className="live-muted">{calendarDemand.sorted.length} days shown</span>
+                  </div>
+                </>
+              )}
+            </section>
+
+            <section className="live-card live-chart-card live-chart-wide">
+              <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                <div>
+                  <h3>Studio rules &amp; attention</h3>
+                  <p className="live-muted">Current customer-facing settings and items worth a look</p>
+                </div>
+                <Settings2 size={18} color="#00868b" aria-hidden="true" />
+              </div>
+              <div className="live-rule-grid">
+                <div className={`live-rule-card${asBool(settingsMap?.is_user_panel_visible) ? "" : " is-alert"}`}>
+                  <span>Customer booking panel</span>
+                  <strong>{settingsMap ? asBool(settingsMap.is_user_panel_visible) ? "Visible" : "Hidden" : "—"}</strong>
+                  <small className="live-muted">New customer bookings are blocked when hidden.</small>
+                </div>
+                <div className="live-rule-card">
+                  <span>Booking mode</span>
+                  <strong>{settingsMap ? asBool(settingsMap.is_fixed_hours) ? `Fixed ${settingsMap.fixed_booking_hours ?? 6}h` : "Flexible hours" : "—"}</strong>
+                  <small className="live-muted">Whole-hour start and end times.</small>
+                </div>
+                <div className={`live-rule-card${(overview?.bookings.pending || 0) > 0 ? " is-alert" : ""}`}>
+                  <span>Pending bookings</span>
+                  <strong>{overview?.bookings.pending ?? 0}</strong>
+                  <small className="live-muted">Awaiting review or confirmation.</small>
+                </div>
+                <div className={`live-rule-card${(overview?.rooms.maintenance || 0) + (overview?.instruments.out_of_stock_types || 0) > 0 ? " is-alert" : ""}`}>
+                  <span>Stock &amp; room alerts</span>
+                  <strong>{(overview?.rooms.maintenance || 0) + (overview?.instruments.out_of_stock_types || 0)}</strong>
+                  <small className="live-muted">
+                    {overview?.rooms.maintenance || 0} rooms in maintenance · {overview?.instruments.out_of_stock_types || 0} out-of-stock gear types
+                  </small>
+                </div>
+              </div>
+            </section>
+          </div>
         </>
+      )}
+
+      {selectedBooking && (
+        <div
+          className="live-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedBooking(null);
+          }}
+        >
+          <div className="live-modal-card" role="dialog" aria-modal="true" aria-labelledby="dash-booking-title">
+            <div className="live-card-heading">
+              <div>
+                <span className="live-code-pill">{selectedBooking.booking_code}</span>
+                <h2 id="dash-booking-title">{selectedBooking.room_name}</h2>
+              </div>
+              <button
+                type="button"
+                className="live-icon-close"
+                aria-label="Close booking details"
+                onClick={() => setSelectedBooking(null)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="live-detail-grid">
+              <div>
+                <span>Status</span>
+                <strong className={"live-status " + selectedBooking.status}>{selectedBooking.status}</strong>
+              </div>
+              <div>
+                <span>Total</span>
+                <strong>{money(selectedBooking.total_price)} AUD</strong>
+              </div>
+              <div>
+                <span>Date</span>
+                <strong>{String(selectedBooking.booking_date).slice(0, 10)}</strong>
+              </div>
+              <div>
+                <span>Time</span>
+                <strong>
+                  {String(selectedBooking.start_time).slice(0, 5)} – {String(selectedBooking.end_time).slice(0, 5)}
+                </strong>
+              </div>
+              <div className="is-full">
+                <span>Customer email</span>
+                <strong>{selectedBooking.user_email || "—"}</strong>
+              </div>
+              <div className="is-full">
+                <span>Instruments</span>
+                <strong>
+                  {selectedBooking.instruments?.length
+                    ? selectedBooking.instruments.map((i) => `${i.name} × ${i.quantity}`).join(", ")
+                    : "None selected"}
+                </strong>
+              </div>
+              <div className="is-full">
+                <span>Notes</span>
+                <strong>{selectedBooking.notes || "No notes"}</strong>
+              </div>
+              {selectedBooking.cancellation_reason && (
+                <div className="is-full">
+                  <span>Cancellation reason</span>
+                  <strong>{selectedBooking.cancellation_reason}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

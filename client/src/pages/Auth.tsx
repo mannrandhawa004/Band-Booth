@@ -294,7 +294,6 @@ export default function AuthPage() {
               {profile?.status ? ` · Status: ${profile.status}` : ""}
               {profile?.is_verified ? " · Verified" : ""}
             </p>
-            {user.role === "admin" && <Link className="text-link" to="/admin">Admin dashboard</Link>}
           </div>
           <button type="button" className="auth-signout" disabled={!!pending} onClick={signOut}>
             <LogOut size={16} aria-hidden="true" /> Sign out
