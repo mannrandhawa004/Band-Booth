@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useState,
   type FormEvent,
   type KeyboardEvent,
@@ -12,21 +11,17 @@ import {
   EyeOff,
   LoaderCircle,
   LockKeyhole,
-  LogOut,
   Mail,
   KeyRound,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Reveal, SectionLabel } from "../components/shared";
 import { asset } from "../utils/asset";
-import { api } from "../utils/api";
 import {
   AuthError,
   createSignupPassword,
   sendSignupOtp,
   signInAuth,
-  signOutAuth,
-  useAccountUser,
   verifySignupOtp,
   type AuthMode,
 } from "../utils/auth";
@@ -66,16 +61,6 @@ function validate(mode: AuthMode, step: SignupStep, values: FormValues) {
     else if (values.confirmPassword !== values.password) errors.confirmPassword = "Passwords do not match.";
   }
   return errors;
-}
-
-function initialsFor(name: string, email: string) {
-  const source = name.trim() || email.split("@")[0] || "You";
-  const parts = source.split(/[\s._-]+/).filter(Boolean);
-  const letters =
-    parts.length > 1
-      ? `${parts[0][0]}${parts[parts.length - 1][0]}`
-      : source.slice(0, 2);
-  return letters.toUpperCase();
 }
 
 function AuthAside() {
@@ -126,7 +111,6 @@ function AuthLayout({ children }: { children: ReactNode }) {
 }
 
 export default function AuthPage() {
-  const user = useAccountUser();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = typeof location.state?.returnTo === "string" && /^\/(book(?:\?|$)|account\/bookings(?:\?|$))/.test(location.state.returnTo) ? location.state.returnTo : null;
@@ -135,18 +119,8 @@ export default function AuthPage() {
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [visiblePassword, setVisiblePassword] = useState<Field | null>(null);
-  const [pending, setPending] = useState<"submit" | "resend" | "signout" | null>(null);
+  const [pending, setPending] = useState<"submit" | "resend" | null>(null);
   const [notice, setNotice] = useState<Notice | null>(() => location.state?.loginRequired ? { message: "Please sign in to continue your booking." } : null);
-  const [profile, setProfile] = useState<{ id: number | string; email: string; role: string; is_verified: boolean; status: string; created_at?: string } | null>(null);
-
-  useEffect(() => {
-    if (!user) { setProfile(null); return; }
-    let active = true;
-    api.get("/profile")
-      .then((res) => { if (active) setProfile(res.data?.data ?? null); })
-      .catch(() => { /* session/user display still works */ });
-    return () => { active = false; };
-  }, [user?.id, user?.email]);
 
   const isSignup = mode === "signup";
   const copy = isSignup ? SIGNUP_COPY[step] : {
@@ -260,20 +234,6 @@ export default function AuthPage() {
     }
   }
 
-  async function signOut() {
-    setPending("signout");
-    setNotice(null);
-    try {
-      await signOutAuth();
-      setMode("signin");
-      resetForm();
-    } catch (error) {
-      showError(error, "Couldn't sign out. Please try again.");
-    } finally {
-      setPending(null);
-    }
-  }
-
   const message = notice && (
     <div className={"auth-notice " + (notice.error ? "auth-notice-error" : "auth-notice-success")} role={notice.error ? "alert" : "status"}>
       {notice.error && <CircleX size={17} aria-hidden="true" />}
@@ -283,23 +243,6 @@ export default function AuthPage() {
 
   return (
     <AuthLayout>
-      {user && (
-        <section className="auth-account-summary" aria-label="Signed-in account" style={{ marginBottom: 18 }}>
-          <span className="auth-avatar" aria-hidden="true">{initialsFor(user.name, user.email)}</span>
-          <div>
-            <strong>{profile?.email || user.name}</strong>
-            <p>{profile?.email || user.email}</p>
-            <p className="auth-lead" style={{ margin: "6px 0 0", fontSize: 13 }}>
-              Role: {profile?.role || user.role}
-              {profile?.status ? ` · Status: ${profile.status}` : ""}
-              {profile?.is_verified ? " · Verified" : ""}
-            </p>
-          </div>
-          <button type="button" className="auth-signout" disabled={!!pending} onClick={signOut}>
-            <LogOut size={16} aria-hidden="true" /> Sign out
-          </button>
-        </section>
-      )}
       <div className="auth-card">
         <div className="auth-tabs" role="tablist" aria-label="Account access">
           {MODES.map((tab) => (

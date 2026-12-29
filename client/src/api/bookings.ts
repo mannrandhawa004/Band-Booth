@@ -11,6 +11,10 @@ export const bookingsApi = {
   adminListPage: <T>(params: Record<string, string | number> = {}) =>
     getPage<T>("/admin/bookings", { limit: 25, ...params }),
   adminDetail: (id: number) => api.get("/admin/bookings/" + id),
+  adminHistory: (id: number) => api.get("/admin/bookings/" + id + "/history"),
   adminCreate: (data: object) => api.post("/admin/bookings", data),
   setStatus: (id: number, data: object) => api.patch("/admin/bookings/" + id + "/status", data),
+  setPayment: (id: number, data: object) => api.patch("/admin/bookings/" + id + "/payment", data),
+  exportCsv: (params: Record<string, string | number> = {}) =>
+    api.get("/admin/bookings/export", { params: { ...params, format: "csv" }, responseType: "blob" }),
 };

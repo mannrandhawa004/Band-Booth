@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, MapPin, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, CheckCircle2, Clock3, MapPin, Search, ShieldCheck, X } from "lucide-react";
 import { message, type PaginationMeta } from "../utils/api";
 import { roomsApi } from "../api/rooms";
 import { instrumentsApi } from "../api/instruments";
@@ -806,15 +806,41 @@ function BookingWorkspace() {
     { id: "confirmation", num: "04", label: "Confirmed" },
   ];
   const currentStepIndex = stepperSteps.findIndex((item) => item.id === step);
-  const quickDates = [
-    { label: "Today", value: today },
-    { label: "Tomorrow", value: addDays(today, 1) },
-    { label: shortDate(addDays(today, 2)), value: addDays(today, 2) },
-  ];
+  const quickDates = useMemo(() => {
+    const list: Array<{ label: string; value: string }> = [
+      { label: "Today", value: today },
+      { label: "Tomorrow", value: addDays(today, 1) },
+    ];
+    for (let offset = 2; offset <= Math.min(7, BOOKING_WINDOW_DAYS); offset += 1) {
+      const candidate = addDays(today, offset);
+      const dow = new Date(`${candidate}T12:00:00Z`).getUTCDay();
+      if (dow === 6) list.push({ label: `Sat ${compactDate(candidate)}`, value: candidate });
+      if (dow === 0) list.push({ label: `Sun ${compactDate(candidate)}`, value: candidate });
+    }
+    return list;
+  }, [today]);
+
+  const displayedRooms = useMemo(() => {
+    if (!availableOnly) return shownRooms;
+    return shownRooms.filter((room) =>
+      sessions.some((session) =>
+        slotState(room, session, date, availability[`${room.id}|${date}`], today, currentHour).available,
+      ),
+    );
+  }, [availableOnly, shownRooms, sessions, date, availability, today, currentHour]);
+
+  const selectedInstrumentCount = Object.values(quantities).reduce((sum, q) => sum + q, 0);
 
   return (
     <>
-      {error && <p role="alert" className="bw-error" style={{ marginBottom: 16 }}>{error}</p>}
+      {error && (
+        <div role="alert" className="bw-error bw-error-banner" style={{ marginBottom: 16 }}>
+          <span>{error}</span>
+          <button type="button" className="bw-error-close" aria-label="Dismiss error" onClick={() => setError("")}>
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {!settings && !error && <p role="status">Loading booking details…</p>}
 
       {settings && !panelVisible ? (
@@ -826,16 +852,30 @@ function BookingWorkspace() {
           {stepperSteps.map((item, index) => {
             const isCurrent = item.id === step;
             const isDone = index < currentStepIndex || step === "confirmation";
+            const canJump = step !== "confirmation" && index < currentStepIndex;
             return (
               <li
                 key={item.id}
                 className={`bw-stepper-item${isCurrent ? " is-current" : ""}${isDone && !isCurrent ? " is-done" : ""}`}
                 aria-current={isCurrent ? "step" : undefined}
               >
-                <span className="bw-stepper-num" aria-hidden="true">
-                  {isDone && !isCurrent ? <Check size={13} /> : item.num}
-                </span>
-                <span>{item.label}</span>
+                {canJump ? (
+                  <button
+                    type="button"
+                    className="bw-stepper-btn"
+                    onClick={() => { setStep(item.id); setError(""); }}
+                  >
+                    <span className="bw-stepper-num" aria-hidden="true"><Check size={13} /></span>
+                    <span>{item.label}</span>
+                  </button>
+                ) : (
+                  <>
+                    <span className="bw-stepper-num" aria-hidden="true">
+                      {isDone && !isCurrent ? <Check size={13} /> : item.num}
+                    </span>
+                    <span>{item.label}</span>
+                  </>
+                )}
               </li>
             );
           })}
@@ -986,9 +1026,30 @@ function BookingWorkspace() {
             </div>
           )}
 
-          {view === "Day" && (
+          {view === "Day" && displayedRooms.length === 0 && (
+            <div className="bw-card bw-empty-card">
+              <h2>No open rooms on {shortDate(date)}.</h2>
+              <p className="bw-muted">All matching rooms are booked or past start time for this date.</p>
+              <div className="bw-empty-actions">
+                {date < maxDate && (
+                  <button
+                    type="button"
+                    className="bw-primary"
+                    onClick={() => { setDate(addDays(date || today, 1)); setSelection(null); setError(""); }}
+                  >
+                    Try next day
+                  </button>
+                )}
+                <button type="button" onClick={() => setAvailableOnly(false)}>
+                  Show all rooms
+                </button>
+              </div>
+            </div>
+          )}
+
+          {view === "Day" && displayedRooms.length > 0 && (
             <div className="bw-room-grid bw-room-grid--booking">
-              {shownRooms.map((room) => {
+              {displayedRooms.map((room) => {
                 const visual = roomVisual(room);
                 return (
                 <article
@@ -1110,8 +1171,15 @@ function BookingWorkspace() {
                 </div>
 
                 <fieldset className="bw-fieldset">
-                  <legend>Instruments <span className="bw-optional">(optional)</span></legend>
-                  <p className="bw-muted">Available for this exact time. Quantities are checked again by the studio when you book.</p>
+                  <div className="bw-fieldset-head">
+                    <legend>Instruments <span className="bw-optional">(optional)</span></legend>
+                    {selectedInstrumentCount > 0 && (
+                      <span className="bw-extras-pill">
+                        {selectedInstrumentCount} selected · +{money(instrumentTotal)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="bw-muted">Available for this exact time. Skip if you&apos;re bringing your own gear.</p>
                   {instruments === null && <p role="status" className="bw-muted">Loading instruments…</p>}
                   {instruments?.length === 0 && <p className="bw-muted">No instruments are available for this time slot.</p>}
                   {instruments && instruments.length > 0 && (
@@ -1155,44 +1223,43 @@ function BookingWorkspace() {
                   <textarea rows={3} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Anything the studio should know?" />
                 </label>
 
-                <div className="bw-policy">
-                  <strong>Before you continue</strong>
-                  <p>Your booking is created on the next step. Availability is checked again at that point, so an older browser tab cannot reserve a slot that has since been taken.</p>
-                  <p>Full details, prices and cancellation information will be shown on your confirmation.</p>
-                </div>
-
                 <div className="bw-total-row"><span>Room session</span><strong>{money(roomTotal)}</strong></div>
                 <div className="bw-total-row bw-total-row-muted"><span>Instruments</span><strong>{money(instrumentTotal)}</strong></div>
                 <div className="bw-total-row bw-total-row-grand"><span>Estimated total</span><strong>{money(grandTotal)} AUD</strong></div>
 
                 {error && <p role="alert" className="bw-error" style={{ marginTop: 14 }}>{error}</p>}
                 <div className="bw-actions">
-                  <button type="button" onClick={() => { setStep("board"); setError(""); }}>Back</button>
-                  <button className="bw-primary" type="submit" disabled={holdExpired}>Continue to confirmation →</button>
+                  <button type="button" onClick={() => { setStep("board"); setError(""); }}>← Change room/time</button>
+                  <button className="bw-primary" type="submit" disabled={holdExpired}>
+                    {selectedInstrumentCount > 0 ? "Continue to review →" : "Skip extras & review →"}
+                  </button>
                 </div>
               </form>
             )}
 
             {step === "payment" && (
               <div>
-                <p className="bw-eyebrow">PAYMENT</p>
-                <h2>Pay and lock it in.</h2>
-                <p>No card details are collected on this page. Confirming creates the booking in the studio system; any payment arrangement is handled by the venue.</p>
+                <p className="bw-eyebrow">PAYMENT &amp; CONFIRMATION</p>
+                <h2>Complete your booking.</h2>
+                <p className="bw-muted" style={{ marginBottom: 14 }}>
+                  Bookings are automatically confirmed after successful payment. Online checkout is coming soon — confirming now places your booking request without charging your card.
+                </p>
                 <div className="bw-payment-card">
                   <div className="bw-total-row"><span>{selectedRoom?.name} · {shortDate(selection.date)} · {selection.session.label}</span><strong>{money(roomTotal)}</strong></div>
-                  {instrumentTotal > 0 && <div className="bw-total-row"><span>Instruments</span><strong>{money(instrumentTotal)}</strong></div>}
-                  <div className="bw-total-row bw-total-row-grand"><span>Total to confirm</span><strong>{money(grandTotal)} AUD</strong></div>
-                  <p className="bw-muted">The studio confirms the exact price when the booking is created.</p>
+                  {instrumentTotal > 0 && <div className="bw-total-row"><span>Instruments ({selectedInstrumentCount})</span><strong>{money(instrumentTotal)}</strong></div>}
+                  <div className="bw-total-row"><span>Venue</span><strong>36 Hutton St, Dandenong</strong></div>
+                  {notes.trim() && <div className="bw-total-row"><span>Notes</span><strong>{notes.trim()}</strong></div>}
+                  <div className="bw-total-row bw-total-row-grand"><span>Total amount</span><strong>{money(grandTotal)} AUD</strong></div>
                 </div>
                 <div className="bw-payment-methods" aria-label="Payment methods">
-                  <span>Card</span><span>Apple Pay</span><span>Google Pay</span><span className="bw-muted">(handled by the venue)</span>
+                  <span>Payment gateway:</span><span>Card</span><span>Apple Pay</span><span>Google Pay</span><span className="bw-muted">(coming soon)</span>
                 </div>
                 {error && <p role="alert" className="bw-error">{error}</p>}
                 <div className="bw-actions bw-actions-stack">
                   <button className="bw-primary" disabled={pending || holdExpired} onClick={() => void confirmBooking()}>
-                    {pending ? "Creating booking…" : `Confirm & create booking · ${money(grandTotal)}`}
+                    {pending ? "Creating booking…" : `Confirm booking · ${money(grandTotal)} AUD`}
                   </button>
-                  <button type="button" disabled={pending} onClick={() => { setStep("details"); setError(""); }}>Back to details</button>
+                  <button type="button" disabled={pending} onClick={() => { setStep("details"); setError(""); }}>← Back to extras &amp; notes</button>
                 </div>
               </div>
             )}
@@ -1204,10 +1271,18 @@ function BookingWorkspace() {
                     <CheckCircle2 size={24} />
                   </span>
                   <div>
-                    <p className="bw-eyebrow">BOOKING CONFIRMED</p>
-                    <h2>Your session is booked!</h2>
+                    <p className="bw-eyebrow">
+                      {String(confirmation.status).toLowerCase() === "confirmed" ? "BOOKING CONFIRMED" : "BOOKING SUBMITTED"}
+                    </p>
+                    <h2>
+                      {String(confirmation.status).toLowerCase() === "confirmed"
+                        ? "Your session is booked!"
+                        : "Request received!"}
+                    </h2>
                     <p className="bw-success-sub">
-                      See you in {confirmation.room_name} on {niceDate(confirmation.booking_date)}.
+                      {String(confirmation.status).toLowerCase() === "confirmed"
+                        ? `See you in ${confirmation.room_name} on ${niceDate(confirmation.booking_date)}.`
+                        : `Your ${confirmation.room_name} session on ${niceDate(confirmation.booking_date)} will be confirmed automatically once payment is completed.`}
                     </p>
                   </div>
                   <span className="bw-confirm-badge">
@@ -1286,6 +1361,7 @@ function BookingList() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"Upcoming" | "History">("Upcoming");
+  const [query, setQuery] = useState("");
   const [detailsPending, setDetailsPending] = useState<number | null>(null);
   const [selected, setSelected] = useState<Booking | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
@@ -1351,17 +1427,39 @@ function BookingList() {
 
   const isUpcoming = (booking: Booking) =>
     booking.booking_date >= today && ["pending", "confirmed"].includes(String(booking.status).toLowerCase());
+  const upcomingCount = (items || []).filter(isUpcoming).length;
+  const historyCount = (items || []).length - upcomingCount;
+  const q = query.trim().toLowerCase();
   const visible = (items || [])
     .filter((booking) => (tab === "Upcoming" ? isUpcoming(booking) : !isUpcoming(booking)))
-    .sort((a, b) => `${a.booking_date}${a.start_time}`.localeCompare(`${b.booking_date}${b.start_time}`));
+    .filter((booking) => !q || `${booking.booking_code} ${booking.room_name}`.toLowerCase().includes(q))
+    .sort((a, b) =>
+      tab === "Upcoming"
+        ? `${a.booking_date}${a.start_time}`.localeCompare(`${b.booking_date}${b.start_time}`)
+        : `${b.booking_date}${b.start_time}`.localeCompare(`${a.booking_date}${a.start_time}`),
+    );
 
   return (
     <>
       {error && <p role="alert" className="bw-error">{error}</p>}
-      <div className="bw-tabs">
-        {(["Upcoming", "History"] as const).map((value) => (
-          <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{value}</button>
-        ))}
+      <div className="bw-bookings-bar">
+        <div className="bw-tabs" style={{ margin: 0 }}>
+          {(["Upcoming", "History"] as const).map((value) => (
+            <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>
+              {value}{items !== null ? ` (${value === "Upcoming" ? upcomingCount : historyCount})` : ""}
+            </button>
+          ))}
+        </div>
+        <div className="bw-bookings-search">
+          <Search size={15} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Search code or room…"
+            aria-label="Search bookings"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
       </div>
 
       {items === null && !error && <p role="status">Loading bookings…</p>}
@@ -1371,19 +1469,33 @@ function BookingList() {
           <span className="bw-empty-icon" aria-hidden="true">
             <CalendarDays size={24} />
           </span>
-          <h2>{tab === "Upcoming" ? "No upcoming bookings yet." : "No booking history yet."}</h2>
+          <h2>
+            {q
+              ? "No bookings match your search."
+              : tab === "Upcoming"
+                ? "No upcoming bookings yet."
+                : "No booking history yet."}
+          </h2>
           <p className="bw-muted">
-            {tab === "Upcoming"
-              ? "When you book a rehearsal room, your session details and booking code will appear here."
-              : "Past, completed, and cancelled sessions will appear here."}
+            {q
+              ? "Try a different booking code or room name, or clear the search."
+              : tab === "Upcoming"
+                ? "When you book a rehearsal room, your session details and booking code will appear here."
+                : "Past, completed, and cancelled sessions will appear here."}
           </p>
           <div className="bw-empty-actions">
-            <Link to="/book" className="bw-primary bw-cta-link">
-              Find a session <ArrowUpRight size={17} aria-hidden="true" />
-            </Link>
-            <Link to="/rooms" className="bw-secondary-link">
-              Explore rooms <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
+            {q ? (
+              <button type="button" className="bw-primary" onClick={() => setQuery("")}>Clear search</button>
+            ) : (
+              <>
+                <Link to="/book" className="bw-primary bw-cta-link">
+                  Find a session <ArrowUpRight size={17} aria-hidden="true" />
+                </Link>
+                <Link to="/rooms" className="bw-secondary-link">
+                  Explore rooms <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -1391,45 +1503,74 @@ function BookingList() {
       <div className="bw-bookings">
         {visible.map((booking) => {
           const started = booking.booking_date < today || (booking.booking_date === today && hourOf(booking.start_time) <= zoneHour(timezone));
-          const active = ["pending", "confirmed"].includes(String(booking.status).toLowerCase());
+          const statusLower = String(booking.status).toLowerCase();
+          const active = ["pending", "confirmed"].includes(statusLower);
           const instrumentTotal = Number(booking.instruments_price || 0);
           const total = Number(booking.total_price || 0);
+          const hours = booking.duration_hours ?? Math.max(0, hourOf(booking.end_time) - hourOf(booking.start_time));
           return (
-            <article className="bw-card" key={booking.id}>
+            <article className={`bw-card bw-booking-card${statusLower === "pending" ? " is-pending" : ""}`} key={booking.id}>
               <div className="bw-card-head">
-                <p className="bw-eyebrow">{booking.booking_code}</p>
+                <span className="bw-code-chip">{booking.booking_code}</span>
                 <span className={`bw-pill ${statusClass(booking.status)}`} style={{ textTransform: "capitalize" }}>{booking.status}</span>
               </div>
-              <SessionSummary
-                roomName={booking.room_name}
-                roomMeta={booking.room_dimensions}
-                date={booking.booking_date}
-                time={`${label(booking.start_time)} – ${label(booking.end_time)}`}
-                roomPrice={Number(booking.room_price || 0)}
-                instrumentTotal={instrumentTotal}
-                total={total}
-                totalLabel="Total"
-              />
-              {booking.duration_hours != null && <p className="bw-muted">Duration: {booking.duration_hours} hour(s)</p>}
-              {booking.instruments && booking.instruments.length > 0 && (
-                <p className="bw-muted">Instruments: {booking.instruments.map((item) => `${item.name} × ${item.quantity}`).join(", ")}</p>
+
+              <div className="bw-booking-main">
+                <div>
+                  <h3>{booking.room_name}</h3>
+                  {booking.room_dimensions && <span className="bw-muted">{booking.room_dimensions}</span>}
+                </div>
+                <strong className="bw-booking-price">{money(total)}</strong>
+              </div>
+
+              <div className="bw-booking-schedule">
+                <span><CalendarDays size={14} aria-hidden="true" /> {shortDate(booking.booking_date)}</span>
+                <span><Clock3 size={14} aria-hidden="true" /> {label(booking.start_time)} – {label(booking.end_time)} ({hours}h)</span>
+              </div>
+
+              <p className="bw-muted bw-booking-breakdown">
+                Room {money(Number(booking.room_price || 0))}
+                {instrumentTotal > 0 ? ` · Instruments ${money(instrumentTotal)}` : ""}
+              </p>
+
+              {statusLower === "pending" && !started && (
+                <p className="bw-booking-pending-note">Awaiting payment confirmation</p>
               )}
-              {booking.notes && <p className="bw-muted">Notes: {booking.notes}</p>}
+
+              {booking.instruments && booking.instruments.length > 0 && (
+                <p className="bw-booking-extra">
+                  <strong>Gear:</strong> {booking.instruments.map((item) => `${item.name} × ${item.quantity}`).join(", ")}
+                </p>
+              )}
+              {booking.notes && (
+                <p className="bw-booking-extra">
+                  <strong>Notes:</strong> {booking.notes}
+                </p>
+              )}
+              {booking.cancellation_reason && (
+                <p className="bw-booking-extra">
+                  <strong>Cancellation reason:</strong> {booking.cancellation_reason}
+                </p>
+              )}
+
               {active && started && (
                 <p className="bw-locked-msg">This session has started or passed. Contact the venue if you need help.</p>
               )}
-              {active && !started && (
-                <div className="bw-links">
-                  <button type="button" disabled={detailsPending !== null} onClick={() => void showDetails(booking.id)}>
-                    {detailsPending === booking.id ? "Loading…" : "View details"}
+
+              <div className="bw-booking-actions">
+                <button type="button" disabled={detailsPending !== null} onClick={() => void showDetails(booking.id)}>
+                  {detailsPending === booking.id ? "Loading…" : "View details"}
+                </button>
+                {active && !started && (
+                  <button
+                    type="button"
+                    className="bw-cancel-btn"
+                    onClick={() => { setCancelTarget(booking); setCancelReason(""); setError(""); }}
+                  >
+                    Cancel booking
                   </button>
-                  <button type="button" onClick={() => { setCancelTarget(booking); setCancelReason(""); setError(""); }}>Cancel booking</button>
-                </div>
-              )}
-              {!active && (
-                <div className="bw-links"><button type="button" disabled={detailsPending !== null} onClick={() => void showDetails(booking.id)}>View details</button></div>
-              )}
-              {booking.cancellation_reason && <p className="bw-muted">Cancellation reason: {booking.cancellation_reason}</p>}
+                )}
+              </div>
             </article>
           );
         })}

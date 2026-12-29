@@ -105,7 +105,10 @@ export async function getPage<T>(
   const response = await api.get(url, { params: { ...params, page, limit } });
   const payload = response.data;
   const items = Array.isArray(payload?.data) ? (payload.data as T[]) : [];
-  const raw = (payload?.meta?.pagination || {}) as Partial<PaginationMeta>;
+  const raw = (payload?.meta?.pagination || {}) as Partial<PaginationMeta> & {
+    has_next_page?: boolean;
+    has_prev_page?: boolean;
+  };
   const resolvedPage = Number(raw.page || page);
   const resolvedLimit = Number(raw.limit || limit);
   const total = Number(raw.total ?? items.length);
@@ -117,8 +120,8 @@ export async function getPage<T>(
       limit: resolvedLimit,
       total,
       total_pages: totalPages,
-      has_next: raw.has_next ?? resolvedPage < totalPages,
-      has_prev: raw.has_prev ?? resolvedPage > 1,
+      has_next: raw.has_next ?? raw.has_next_page ?? resolvedPage < totalPages,
+      has_prev: raw.has_prev ?? raw.has_prev_page ?? resolvedPage > 1,
     },
   };
 }
@@ -132,7 +135,8 @@ export async function getAll<T>(url: string, params: Record<string, string | num
     const payload = response.data;
     const chunk = Array.isArray(payload?.data) ? (payload.data as T[]) : [];
     items.push(...chunk);
-    hasNext = payload?.meta?.pagination?.has_next === true;
+    const pag = payload?.meta?.pagination;
+    hasNext = pag?.has_next === true || pag?.has_next_page === true;
     page += 1;
   }
   return items;

@@ -1,7 +1,9 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowUpRight, CheckCircle2, Clock3, Lock, MapPin, Mail, Music2, Phone, Speaker } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CONTACT_EMAIL, SOCIALS } from "../data";
+import { contactsApi } from "../api/contacts";
+import { message as apiMessage } from "../utils/api";
 import { asset } from "../utils/asset";
 import { FacebookIcon, InstagramIcon, Reveal, SectionLabel } from "./shared";
 
@@ -272,24 +274,37 @@ export function About() {
 }
 
 export function ContactUs() {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const get = (key: string) => String(data.get(key) || "").trim();
-    const firstName = get("firstName");
-    const lastName = get("lastName");
-    const email = get("email");
-    const message = get("message");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [sentNotice, setSentNotice] = useState("");
 
-    const subject = `The Band Booth enquiry — ${firstName} ${lastName}`.trim();
-    const body = [
-      `First Name: ${firstName}`,
-      `Last Name: ${lastName}`,
-      `Email: ${email}`,
-      "",
-      message,
-    ].join("\n");
-    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const get = (key: string) => String(data.get(key) || "").trim();
+    const name = get("name");
+    const email = get("email");
+    const phone = get("phone");
+    const msg = get("message");
+
+    setSending(true);
+    setError("");
+    setSentNotice("");
+    try {
+      const res = await contactsApi.submit({
+        name,
+        email,
+        ...(phone ? { phone } : {}),
+        message: msg,
+      });
+      setSentNotice(res.data?.message || "Thank you! Your message has been submitted successfully.");
+      form.reset();
+    } catch (err) {
+      setError(apiMessage(err));
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -396,27 +411,37 @@ export function ContactUs() {
               <h3>Send us a message</h3>
               <p>Questions about bookings, PA hire, storage, or band hire? Drop us a line.</p>
             </div>
-            <label>
-              First Name
-              <input name="firstName" type="text" required autoComplete="given-name" />
-            </label>
-            <label>
-              Last Name
-              <input name="lastName" type="text" required autoComplete="family-name" />
-            </label>
             <label className="contact-form-full">
+              Name
+              <input name="name" type="text" required maxLength={150} autoComplete="name" />
+            </label>
+            <label>
               Email
               <input name="email" type="email" required autoComplete="email" />
             </label>
+            <label>
+              Phone (optional)
+              <input name="phone" type="tel" autoComplete="tel" placeholder="0412 345 678" minLength={6} maxLength={30} />
+            </label>
             <label className="contact-form-full">
               Message
-              <textarea name="message" rows={6} required />
+              <textarea name="message" rows={6} maxLength={2000} required />
             </label>
-            <button type="submit" className="button button-coral">
-              Send <ArrowUpRight size={18} />
+            {error && (
+              <p className="contact-form-full" role="alert" style={{ color: "#9b2828", fontSize: 14, margin: 0 }}>
+                {error}
+              </p>
+            )}
+            {sentNotice && (
+              <p className="contact-form-full" role="status" style={{ color: "#176846", fontSize: 14, margin: 0, fontWeight: 600 }}>
+                {sentNotice}
+              </p>
+            )}
+            <button type="submit" className="button button-coral" disabled={sending}>
+              {sending ? "Sending..." : "Send"} <ArrowUpRight size={18} />
             </button>
             <p className="contact-form-note">
-              Send opens your email app with your message ready to go. We&rsquo;ll
+              Your message is sent directly to our studio team. We&rsquo;ll
               get back to you as soon as we can.
             </p>
           </form>

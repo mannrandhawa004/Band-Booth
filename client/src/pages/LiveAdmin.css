@@ -139,53 +139,40 @@
 }
 
 .live-filters {
-  display: grid;
-  grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(220px, 1.8fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  align-items: end;
+  align-items: flex-end;
   margin-bottom: 0;
 }
 
-.live-search-wrap {
-  position: relative;
+.live-filters > label {
+  flex: 1 1 135px;
+  min-width: 130px;
+}
+
+.live-filters > label.live-search-label {
+  flex: 2 1 240px;
+  min-width: 220px;
+}
+
+.live-filters-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-}
-
-.live-search-wrap > svg {
-  position: absolute;
-  left: 12px;
-  color: #6c7e7b;
-  pointer-events: none;
-}
-
-.live-search-wrap input {
-  padding-left: 36px !important;
-  padding-right: 34px !important;
-}
-
-.live-search-clear {
-  position: absolute;
-  right: 6px;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #6c7e7b;
-}
-
-.live-search-clear:hover {
-  background: #e6efed;
-  color: #1b3030;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e7efed;
 }
 
 .live-filter-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  margin-left: auto;
 }
 
 .live-columns {
@@ -231,6 +218,8 @@
 .live-panel {
   position: sticky;
   top: 92px;
+  max-height: calc(100vh - 112px);
+  overflow-y: auto;
 }
 
 .live-list {
@@ -1329,7 +1318,76 @@
 
 /* Dashboard polish: 4-col analytics filter, room split, 3-col detail strip */
 .live-analytics-filters {
-  grid-template-columns: minmax(145px, 1fr) minmax(145px, 1fr) minmax(160px, 1fr) auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.live-analytics-filters > label {
+  min-width: 0;
+  margin-bottom: 0;
+}
+.live-analytics-filters input,
+.live-analytics-filters select {
+  width: 100%;
+  min-width: 0;
+}
+.live-overview-cols {
+  grid-template-columns: minmax(0, 1.75fr) minmax(260px, 0.72fr);
+}
+.live-recent-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.live-recent-table th,
+.live-recent-table td {
+  padding: 10px 9px;
+}
+.live-recent-table th:nth-child(1) { width: 25%; }
+.live-recent-table th:nth-child(2) { width: 24%; }
+.live-recent-table th:nth-child(3) { width: 16%; }
+.live-recent-table th:nth-child(4) { width: 12%; }
+.live-recent-table th:nth-child(5) { width: 13%; }
+.live-recent-table th:nth-child(6) { width: 10%; }
+.live-recent-table .live-table-email {
+  max-width: 0;
+}
+.live-recent-table .live-table-email span,
+.live-recent-table .live-table-email small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-recent-table .live-table-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.live-recent-table .live-source-tag {
+  margin-left: 0;
+}
+@media (max-width: 1040px) {
+  .live-analytics-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .live-overview-cols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 680px) {
+  .live-analytics-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .live-recent-table {
+    table-layout: auto;
+  }
+}
+@media (max-width: 480px) {
+  .live-analytics-filters {
+    grid-template-columns: 1fr;
+  }
 }
 .live-room-perf-split {
   display: grid;
@@ -1702,6 +1760,246 @@
 .live-preset-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Admin subpanels, 2-col modal grids, audit history & occupancy bar */
+.live-subpanel {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e4ecea;
+}
+.live-subpanel h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.live-form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.live-form-grid-2 label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #244a44;
+}
+.live-form-grid-2 .is-full {
+  grid-column: 1 / -1;
+}
+.live-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.live-history-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f6faf9;
+  border: 1px solid #e3ecea;
+  font-size: 12.5px;
+}
+.live-occ-bar {
+  margin-top: 5px;
+  height: 6px;
+  border-radius: 999px;
+  background: #e6efed;
+  overflow: hidden;
+}
+.live-occ-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #008b9b;
+}
+@media (max-width: 560px) {
+  .live-form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Booking source & payment tags */
+.live-source-tag,
+.live-pay-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.live-source-tag {
+  background: #edf2f7;
+  color: #2d4356;
+  border: 1px solid #d2dce6;
+}
+.live-pay-tag {
+  display: block;
+  width: fit-content;
+  margin-left: 0;
+  margin-top: 3px;
+  background: #f1f5f4;
+  color: #4f6462;
+  border: 1px solid #dce7e4;
+}
+.live-pay-tag.is-paid {
+  background: #dff3ea;
+  border-color: #b7e1cd;
+  color: #176846;
+}
+.live-pay-tag.is-partial {
+  background: #fcf1df;
+  border-color: #ebd3ab;
+  color: #8a5612;
+}
+.live-pay-tag.is-refunded,
+.live-pay-tag.is-partially_refunded {
+  background: #f8e9e7;
+  border-color: #e6c3bf;
+  color: #9b3e38;
+}
+
+/* Restored search wrap utilities */
+.live-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.live-search-wrap > svg {
+  position: absolute;
+  left: 12px;
+  color: #6c7e7b;
+  pointer-events: none;
+}
+.live-search-wrap input {
+  padding-left: 36px !important;
+  padding-right: 34px !important;
+}
+.live-search-clear {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6c7e7b;
+}
+.live-search-clear:hover {
+  background: #e6efed;
+  color: #1b3030;
+}
+
+/* KPI mini 2-col breakdown */
+.live-kpi-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #edf3f1;
+  font-size: 11.5px;
+  color: #566b69;
+}
+.live-kpi-meta span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  white-space: nowrap;
+}
+.live-kpi-meta b {
+  color: #1b3030;
+  font-weight: 700;
+}
+
+/* Mini weekday occupancy strip */
+.live-occ-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #edf3f1;
+}
+.live-occ-wd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #526765;
+}
+.live-occ-wd-track {
+  width: 100%;
+  height: 44px;
+  border-radius: 6px;
+  background: #edf3f2;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.live-occ-wd-fill {
+  width: 100%;
+  background: #009fb0;
+  border-radius: 6px 6px 0 0;
+  min-height: 2px;
+}
+.live-occ-wd strong {
+  font-size: 10.5px;
+  color: #1b3030;
+}
+
+/* Contact inquiries grid */
+.live-inquiry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.live-inquiry-card {
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.live-inquiry-msg {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f6faf9;
+  border: 1px solid #e3ecea;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #1d3432;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 680px) {
+  .live-tabs {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .live-filter-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .live-occ-weekdays {
+    gap: 4px;
+  }
 }
 
 

@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertCircle,
+  Ban,
   CalendarDays,
   CheckCircle2,
   Clock3,
   DollarSign,
   DoorOpen,
+  Download,
   LayoutGrid,
+  Mail,
   Music2,
+  Plus,
   RefreshCw,
   Search,
   Settings as SettingsIcon,
@@ -15,11 +19,13 @@ import {
   Table2,
   X,
 } from "lucide-react";
-import { message, type PaginationMeta } from "../utils/api";
+import { api, message, type PaginationMeta } from "../utils/api";
 import { roomsApi } from "../api/rooms";
 import { instrumentsApi } from "../api/instruments";
 import { bookingsApi } from "../api/bookings";
 import { settingsApi } from "../api/settings";
+import { closuresApi } from "../api/closures";
+import { contactsApi } from "../api/contacts";
 import "./BookingWorkspace.css";
 import "./LiveAdmin.css";
 import { useAppDialog } from "../components/AppDialog";
@@ -42,7 +48,45 @@ type Booking = {
   created_at?: string;
   cancelled_by?: string | null;
   cancellation_reason?: string | null;
+  booking_source?: string;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  customer_phone?: string | null;
+  payment_status?: string;
+  paid_amount?: number;
+  refunded_amount?: number;
+  net_collected?: number;
+  payment_method?: string | null;
+  payment_notes?: string | null;
+  status_history?: Array<{
+    id?: number;
+    from_status?: string | null;
+    to_status: string;
+    changed_by_email?: string | null;
+    changed_by_role?: string | null;
+    reason?: string | null;
+    created_at?: string;
+  }>;
   instruments?: { name: string; quantity: number; unit_price?: number }[];
+};
+type Closure = {
+  id: number;
+  room_id: number | null;
+  room_name?: string | null;
+  start_date: string;
+  end_date: string;
+  start_time?: string | null;
+  end_time?: string | null;
+  reason: string;
+  created_at?: string;
+};
+type ContactInquiry = {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  message: string;
+  created_at: string;
 };
 type Conflict = {
   booking: Booking;
@@ -60,13 +104,18 @@ type Settings = {
   is_user_panel_visible: boolean;
   is_fixed_hours: boolean;
   fixed_booking_hours: number;
+  studio_timezone: string;
+  opening_hour: number;
+  closing_hour: number;
 };
-type Tab = "bookings" | "rooms" | "instruments" | "settings";
+type Tab = "bookings" | "rooms" | "instruments" | "closures" | "inquiries" | "settings";
 
 const TABS: Array<{ id: Tab; label: string; icon: typeof CalendarDays }> = [
   { id: "bookings", label: "Bookings", icon: CalendarDays },
   { id: "rooms", label: "Rooms", icon: DoorOpen },
   { id: "instruments", label: "Instruments", icon: Music2 },
+  { id: "closures", label: "Closures", icon: Ban },
+  { id: "inquiries", label: "Inquiries", icon: Mail },
   { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -97,23 +146,6 @@ function overlaps(a: Booking, b: Booking) {
   );
 }
 
-/** Pending requests first, oldest submitted first (FIFO priority queue). */
-function prioritySort(list: Booking[]) {
-  return [...list].sort((a, b) => {
-    const aPending = a.status === "pending" ? 0 : 1;
-    const bPending = b.status === "pending" ? 0 : 1;
-    if (aPending !== bPending) return aPending - bPending;
-    if (aPending === 0) {
-      const created = String(a.created_at || "").localeCompare(String(b.created_at || ""));
-      return created || a.id - b.id;
-    }
-    const date = String(b.booking_date)
-      .slice(0, 10)
-      .localeCompare(String(a.booking_date).slice(0, 10));
-    return date || hhmm(a.start_time).localeCompare(hhmm(b.start_time)) || a.id - b.id;
-  });
-}
-
 export default function LiveAdmin() {
   const [tab, setTab] = useState<Tab>("bookings");
   return (
@@ -140,6 +172,10 @@ export default function LiveAdmin() {
       </header>
       {tab === "bookings" ? (
         <Bookings />
+      ) : tab === "closures" ? (
+        <ClosuresPanel />
+      ) : tab === "inquiries" ? (
+        <ContactsPanel />
       ) : tab === "settings" ? (
         <SettingsPanel />
       ) : (
@@ -235,12 +271,46 @@ function PaginationBar({
 function Bookings() {
   const [items, setItems] = useState<Booking[] | null>(null);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
-  const [pendingQueue, setPendingQueue] = useState<Booking[]>([]);
-  const [pendingTotal, setPendingTotal] = useState<number>(0);
+  const [overviewTotals, setOverviewTotals] = useState<{
+    total?: number;
+    confirmed?: number;
+    pending?: number;
+    revenue?: number;
+  } | null>(null);
+  const [rooms, setRooms] = useState<Item[]>([]);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Booking | null>(null);
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
-  const [filter, setFilter] = useState({ date: "", status: "", query: "" });
+  const [filter, setFilter] = useState({
+    date: "",
+    status: "",
+    payment_status: "",
+    booking_source: "",
+    query: "",
+  });
+  const [showCreate, setShowCreate] = useState(false);
+  const [createDraft, setCreateDraft] = useState({
+    room_id: "",
+    booking_date: "",
+    start_time: "10:00",
+    end_time: "12:00",
+    user_id: "",
+    customer_name: "",
+    customer_email: "",
+    customer_phone: "",
+    status: "confirmed",
+    payment_status: "unpaid",
+    paid_amount: "0",
+    payment_method: "",
+    notes: "",
+  });
+  const [payDraft, setPayDraft] = useState({
+    paid_amount: "0",
+    refunded_amount: "0",
+    payment_status: "",
+    payment_method: "",
+    payment_notes: "",
+  });
   const { ask, view } = useAppDialog();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -248,43 +318,53 @@ function Bookings() {
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  async function loadPending() {
-    const res = await bookingsApi.adminListPage<Booking>({
-      status: "pending",
-      page: 1,
-      limit: 25,
-    });
-    setPendingQueue(prioritySort(res.items));
-    setPendingTotal(res.pagination.total);
-  }
-
-  async function load(nextFilter = filter, targetPage = page) {
+  function buildFilterParams(nextFilter = filter, targetPage = page) {
     const params: Record<string, string | number> = { page: targetPage, limit: 25 };
     if (nextFilter.date) params.date = nextFilter.date;
     if (nextFilter.status) params.status = nextFilter.status;
+    if (nextFilter.payment_status) params.payment_status = nextFilter.payment_status;
+    if (nextFilter.booking_source) params.booking_source = nextFilter.booking_source;
+    if (nextFilter.query.trim()) params.search = nextFilter.query.trim();
+    return params;
+  }
+
+  async function loadOverviewTotals() {
+    const ovRes = await api.get("/admin/dashboard/overview").catch(() => null);
+    const ov = ovRes?.data?.data;
+    if (ov?.bookings) {
+      setOverviewTotals({
+        total: ov.bookings.total,
+        confirmed: ov.bookings.confirmed,
+        pending: ov.bookings.pending,
+        revenue: ov.revenue?.booked_value_total ?? ov.revenue?.total,
+      });
+    }
+  }
+
+  async function load(nextFilter = filter, targetPage = page) {
+    const params = buildFilterParams(nextFilter, targetPage);
     const [res] = await Promise.all([
       bookingsApi.adminListPage<Booking>(params),
-      loadPending(),
+      loadOverviewTotals(),
     ]);
     setItems(res.items);
     setPagination(res.pagination);
   }
 
   useEffect(() => {
+    roomsApi.adminList<Item>().then(setRooms).catch(() => undefined);
+    void loadOverviewTotals();
+  }, []);
+
+  useEffect(() => {
     let active = true;
-    const params: Record<string, string | number> = { page, limit: 25 };
-    if (filter.date) params.date = filter.date;
-    if (filter.status) params.status = filter.status;
-    Promise.all([
-      bookingsApi.adminListPage<Booking>(params),
-      bookingsApi.adminListPage<Booking>({ status: "pending", page: 1, limit: 25 }),
-    ])
-      .then(([res, pendingRes]) => {
+    const params = buildFilterParams(filter, page);
+    bookingsApi
+      .adminListPage<Booking>(params)
+      .then((res) => {
         if (!active) return;
         setItems(res.items);
         setPagination(res.pagination);
-        setPendingQueue(prioritySort(pendingRes.items));
-        setPendingTotal(pendingRes.pagination.total);
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -292,22 +372,111 @@ function Bookings() {
     return () => {
       active = false;
     };
-  }, [filter.date, filter.status, page]);
+  }, [filter.date, filter.status, filter.payment_status, filter.booking_source, filter.query, page]);
 
   async function detail(id: number) {
     setError("");
     try {
       const r = await bookingsApi.adminDetail(id);
-      setSelected(r.data.data);
+      const b = r.data.data as Booking;
+      setSelected(b);
+      setPayDraft({
+        paid_amount: String(b.paid_amount ?? 0),
+        refunded_amount: String(b.refunded_amount ?? 0),
+        payment_status: b.payment_status || "",
+        payment_method: b.payment_method || "",
+        payment_notes: b.payment_notes || "",
+      });
     } catch (e) {
       setError(message(e));
+    }
+  }
+
+  async function handleExportCsv() {
+    setBusy(true);
+    setError("");
+    try {
+      const params = buildFilterParams(filter, 1);
+      delete params.page;
+      delete params.limit;
+      const res = await bookingsApi.exportCsv(params);
+      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "bookings-export.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      setNotice("Bookings CSV exported.");
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCreate(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const payload: Record<string, unknown> = {
+        room_id: Number(createDraft.room_id),
+        booking_date: createDraft.booking_date,
+        start_time: createDraft.start_time,
+        end_time: createDraft.end_time,
+        status: createDraft.status,
+        payment_status: createDraft.payment_status,
+        paid_amount: Number(createDraft.paid_amount || 0),
+      };
+      if (createDraft.user_id.trim()) payload.user_id = Number(createDraft.user_id);
+      if (createDraft.customer_name.trim()) payload.customer_name = createDraft.customer_name.trim();
+      if (createDraft.customer_email.trim()) payload.customer_email = createDraft.customer_email.trim();
+      if (createDraft.customer_phone.trim()) payload.customer_phone = createDraft.customer_phone.trim();
+      if (createDraft.payment_method.trim()) payload.payment_method = createDraft.payment_method.trim();
+      if (createDraft.notes.trim()) payload.notes = createDraft.notes.trim();
+
+      await bookingsApi.adminCreate(payload);
+      setShowCreate(false);
+      setNotice("Booking created successfully.");
+      await load(filter, 1);
+      setPage(1);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePayment(e: FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const payload: Record<string, unknown> = {
+        paid_amount: Number(payDraft.paid_amount || 0),
+        refunded_amount: Number(payDraft.refunded_amount || 0),
+      };
+      if (payDraft.payment_status) payload.payment_status = payDraft.payment_status;
+      if (payDraft.payment_method.trim()) payload.payment_method = payDraft.payment_method.trim();
+      if (payDraft.payment_notes.trim()) payload.payment_notes = payDraft.payment_notes.trim();
+      await bookingsApi.setPayment(selected.id, payload);
+      setNotice("Payment updated.");
+      await detail(selected.id);
+      await load(filter, page);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
     }
   }
 
   async function change(id: number, status: string) {
     const current =
       (items || []).find((b) => b.id === id) ||
-      pendingQueue.find((b) => b.id === id) ||
       (selected?.id === id ? selected : null);
     if (current?.status === "cancelled") {
       setError("Cancelled bookings cannot be changed.");
@@ -371,22 +540,7 @@ function Bookings() {
     }
   }
 
-  const priorityRank = useMemo(() => {
-    const ranks = new Map<number, number>();
-    pendingQueue.forEach((b, index) => ranks.set(b.id, index + 1));
-    return ranks;
-  }, [pendingQueue]);
-
-  const visible = useMemo(() => {
-    if (!items) return null;
-    const q = filter.query.trim().toLowerCase();
-    const list = q
-      ? items.filter((b) =>
-          `${b.booking_code} ${b.user_email} ${b.room_name}`.toLowerCase().includes(q),
-        )
-      : items;
-    return prioritySort(list);
-  }, [items, filter.query]);
+  const visible = items;
 
   const stats = useMemo(() => {
     const list = visible || [];
@@ -398,7 +552,9 @@ function Bookings() {
     return { total: list.length, confirmed, pending, revenue };
   }, [visible]);
 
-  const hasFilters = Boolean(filter.date || filter.status || filter.query);
+  const hasFilters = Boolean(
+    filter.date || filter.status || filter.payment_status || filter.booking_source || filter.query,
+  );
 
   return (
     <>
@@ -466,17 +622,23 @@ function Bookings() {
       <div className="live-stats">
         <article className="live-stat-card is-cyan">
           <div className="live-stat-head">
-            <span>Bookings shown</span>
+            <span>Total bookings</span>
             <CalendarDays size={16} aria-hidden="true" />
           </div>
-          <strong>{items === null ? "—" : stats.total}</strong>
+          <strong>{items === null ? "—" : (overviewTotals?.total ?? pagination?.total ?? stats.total)}</strong>
+          {items !== null && (
+            <small className="live-stat-sub">{stats.total} on this page</small>
+          )}
         </article>
         <article className="live-stat-card is-green">
           <div className="live-stat-head">
             <span>Confirmed</span>
             <CheckCircle2 size={16} aria-hidden="true" />
           </div>
-          <strong>{items === null ? "—" : stats.confirmed}</strong>
+          <strong>{items === null ? "—" : (overviewTotals?.confirmed ?? stats.confirmed)}</strong>
+          {items !== null && (
+            <small className="live-stat-sub">{stats.confirmed} on this page</small>
+          )}
         </article>
         <article
           className={`live-stat-card is-amber live-stat-clickable${filter.status === "pending" ? " is-active" : ""}`}
@@ -496,17 +658,23 @@ function Bookings() {
           title="Click to filter pending bookings"
         >
           <div className="live-stat-head">
-            <span>Pending approval</span>
+            <span>Pending</span>
             <Clock3 size={16} aria-hidden="true" />
           </div>
-          <strong>{items === null ? "—" : pendingTotal}</strong>
+          <strong>{items === null ? "—" : (overviewTotals?.pending ?? stats.pending)}</strong>
+          {items !== null && (
+            <small className="live-stat-sub">{stats.pending} on this page</small>
+          )}
         </article>
         <article className="live-stat-card is-ink">
           <div className="live-stat-head">
             <span>Active value</span>
             <DollarSign size={16} aria-hidden="true" />
           </div>
-          <strong>{items === null ? "—" : `${money(stats.revenue)}`}</strong>
+          <strong>{items === null ? "—" : money(overviewTotals?.revenue ?? stats.revenue)}</strong>
+          {items !== null && (
+            <small className="live-stat-sub">{money(stats.revenue)} on this page</small>
+          )}
         </article>
       </div>
 
@@ -534,33 +702,69 @@ function Bookings() {
               ))}
             </select>
           </label>
+          <label>
+            Payment
+            <select
+              value={filter.payment_status}
+              onChange={(e) => { setPage(1); setFilter({ ...filter, payment_status: e.target.value }); }}
+            >
+              <option value="">All payments</option>
+              {["unpaid", "partial", "paid", "refunded", "partially_refunded"].map((v) => (
+                <option key={v} value={v}>
+                  {v.replace("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Source
+            <select
+              value={filter.booking_source}
+              onChange={(e) => { setPage(1); setFilter({ ...filter, booking_source: e.target.value }); }}
+            >
+              <option value="">All sources</option>
+              {["web", "walk_in", "admin"].map((v) => (
+                <option key={v} value={v}>
+                  {v.replace("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="live-search-label">
             Search
             <span className="live-search-wrap">
               <Search size={15} aria-hidden="true" />
               <input
-                placeholder="Code, email, or room"
+                placeholder="Code, email, name, or room"
                 value={filter.query}
-                onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+                onChange={(e) => { setPage(1); setFilter({ ...filter, query: e.target.value }); }}
               />
               {filter.query && (
                 <button
                   type="button"
                   className="live-search-clear"
                   aria-label="Clear search"
-                  onClick={() => setFilter({ ...filter, query: "" })}
+                  onClick={() => { setPage(1); setFilter({ ...filter, query: "" }); }}
                 >
                   <X size={14} aria-hidden="true" />
                 </button>
               )}
             </span>
           </label>
+        </div>
+        <div className="live-filters-foot">
+          <span className="live-muted">
+            {pagination ? `${pagination.total} total booking${pagination.total === 1 ? "" : "s"}` : "Loading…"}
+          </span>
           <div className="live-filter-actions">
             {hasFilters && (
               <button
                 type="button"
                 className="live-secondary"
-                onClick={() => { setPage(1); setFilter({ date: "", status: "", query: "" }); }}
+                onClick={() => {
+                  setPage(1);
+                  setFilter({ date: "", status: "", payment_status: "", booking_source: "", query: "" });
+                }}
               >
                 Reset
               </button>
@@ -569,7 +773,33 @@ function Bookings() {
               type="button"
               className="live-secondary"
               disabled={busy}
-              onClick={() => void load(filter)}
+              onClick={() => void handleExportCsv()}
+              title="Export matching bookings as CSV"
+            >
+              <Download size={14} aria-hidden="true" />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="live-primary"
+              disabled={busy}
+              onClick={() => {
+                setCreateDraft((d) => ({
+                  ...d,
+                  room_id: d.room_id || String(rooms[0]?.id || ""),
+                  booking_date: d.booking_date || new Date().toISOString().slice(0, 10),
+                }));
+                setShowCreate(true);
+              }}
+            >
+              <Plus size={14} aria-hidden="true" />
+              New booking
+            </button>
+            <button
+              type="button"
+              className="live-secondary"
+              disabled={busy}
+              onClick={() => void load(filter, page)}
               title="Refresh bookings"
             >
               <RefreshCw size={14} aria-hidden="true" />
@@ -584,7 +814,7 @@ function Bookings() {
           <div className="live-section-head">
             <div>
               <h2>Bookings</h2>
-              <p>Review reservations in priority order, inspect instrument add-ons, or update booking status.</p>
+              <p>Review reservations, inspect instrument add-ons, or update booking status.</p>
             </div>
             <div className="live-chart-switch" role="group" aria-label="Bookings layout">
               <button
@@ -605,115 +835,6 @@ function Bookings() {
               </button>
             </div>
           </div>
-
-          <div className="live-priority-note">
-            <Clock3 size={14} aria-hidden="true" />
-            <span>
-              Pending requests are shown first in priority order (earliest submitted first). Confirming one
-              request blocks later overlapping requests for the same room.
-            </span>
-          </div>
-
-          {pendingQueue.length > 0 && (!filter.status || filter.status === "pending") && (
-            <section className="live-card live-pending-queue" aria-label="Pending approval queue">
-              <div className="live-card-heading">
-                <div>
-                  <div className="live-pending-title-row">
-                    <h3>Pending approval</h3>
-                    <span className="live-pending-badge">
-                      {pendingTotal} awaiting action
-                    </span>
-                  </div>
-                  <p className="live-muted">
-                    Oldest requests appear first. Accept to confirm the slot immediately or decline with a reason.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="live-secondary live-table-btn"
-                  onClick={() => {
-                    setPage(1);
-                    setFilter((prev) => ({
-                      ...prev,
-                      status: prev.status === "pending" ? "" : "pending",
-                    }));
-                  }}
-                >
-                  {filter.status === "pending" ? "Show all statuses" : "Filter pending only"}
-                </button>
-              </div>
-              <div className="live-pending-list">
-                {pendingQueue.slice(0, 6).map((b, idx) => (
-                  <div
-                    key={b.id}
-                    className={`live-pending-item${selected?.id === b.id ? " is-selected" : ""}`}
-                  >
-                    <div className="live-pending-main">
-                      <div className="live-pending-meta">
-                        <span className="live-priority-tag">#{idx + 1}</span>
-                        <span className="live-code-pill">{b.booking_code}</span>
-                        <strong>{b.room_name}</strong>
-                        <span className="live-muted">
-                          {String(b.booking_date).slice(0, 10)} · {hhmm(b.start_time)} – {hhmm(b.end_time)}
-                        </span>
-                        <strong className="live-pending-price">{money(b.total_price)}</strong>
-                      </div>
-                      <div className="live-pending-sub">
-                        <span>{b.user_email}</span>
-                        {b.created_at && (
-                          <span> · Submitted {String(b.created_at).replace("T", " ").slice(0, 16)}</span>
-                        )}
-                        {b.notes && <span className="live-pending-note-chip">Note: {b.notes}</span>}
-                      </div>
-                    </div>
-                    <div className="live-pending-actions">
-                      <button
-                        type="button"
-                        className="live-accept-btn live-table-btn"
-                        disabled={busy}
-                        onClick={() => void change(b.id, "confirmed")}
-                      >
-                        <CheckCircle2 size={14} aria-hidden="true" />
-                        {busyId === b.id ? "Accepting…" : "Accept"}
-                      </button>
-                      <button
-                        type="button"
-                        className="live-secondary live-danger-btn live-table-btn"
-                        disabled={busy}
-                        onClick={() => void change(b.id, "cancelled")}
-                      >
-                        Decline
-                      </button>
-                      <button
-                        type="button"
-                        className="live-secondary live-table-btn"
-                        onClick={() => void detail(b.id)}
-                      >
-                        {selected?.id === b.id ? "Selected" : "View"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {pendingTotal > 6 && (
-                <p className="live-muted" style={{ marginTop: 10, fontSize: 12 }}>
-                  Showing top 6 oldest pending requests.{" "}
-                  {filter.status !== "pending" && (
-                    <button
-                      type="button"
-                      className="live-inline-link"
-                      onClick={() => {
-                        setPage(1);
-                        setFilter((prev) => ({ ...prev, status: "pending" }));
-                      }}
-                    >
-                      View all {pendingTotal} pending bookings
-                    </button>
-                  )}
-                </p>
-              )}
-            </section>
-          )}
 
           {items === null && !error && (
             <div className="live-card">
@@ -738,7 +859,7 @@ function Bookings() {
                       <th>Date &amp; time</th>
                       <th>Total</th>
                       <th>Status</th>
-                      <th></th>
+                      <th className="live-table-action">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -754,19 +875,21 @@ function Bookings() {
                       >
                         <td>
                           <span className="live-code-pill">{b.booking_code}</span>
-                          {priorityRank.has(b.id) && (
-                            <small
-                              className="live-priority-tag"
-                              title={`Earliest submitted pending requests are confirmed first${b.created_at ? ` · submitted ${b.created_at}` : ""}`}
-                            >
-                              Priority #{priorityRank.get(b.id)}
+                          {b.booking_source && b.booking_source !== "web" && (
+                            <small className="live-source-tag">
+                              {b.booking_source === "walk_in" ? "Walk-in" : "Admin"}
                             </small>
                           )}
                         </td>
                         <td>
                           <strong>{b.room_name}</strong>
                         </td>
-                        <td className="live-table-email">{b.user_email}</td>
+                        <td className="live-table-email">
+                          <span>{b.customer_name || b.user_email || b.customer_email || "Walk-in"}</span>
+                          {b.customer_name && (b.user_email || b.customer_email) && (
+                            <small className="live-table-sub">{b.user_email || b.customer_email}</small>
+                          )}
+                        </td>
                         <td>
                           <strong>{String(b.booking_date).slice(0, 10)}</strong>
                           <small className="live-table-sub">
@@ -775,12 +898,17 @@ function Bookings() {
                         </td>
                         <td>
                           <strong>{money(b.total_price)}</strong>
+                          {b.payment_status && (
+                            <small className={`live-pay-tag is-${b.payment_status}`}>
+                              {b.payment_status.replace("_", " ")}
+                            </small>
+                          )}
                         </td>
                         <td>
                           <select
                             className={"live-table-select " + b.status}
                             aria-label={`Status for ${b.booking_code}`}
-                            disabled={busy || b.status === "cancelled"}
+                            disabled={busy || b.status === "cancelled" || b.status === "completed"}
                             value={b.status}
                             onChange={(e) => void change(b.id, e.target.value)}
                           >
@@ -831,15 +959,24 @@ function Bookings() {
                   <div className="live-card-heading">
                     <div>
                       <span className="live-code-pill">{b.booking_code}</span>
-                      {priorityRank.has(b.id) && (
-                        <small className="live-priority-tag">Priority #{priorityRank.get(b.id)}</small>
+                      {b.booking_source && b.booking_source !== "web" && (
+                        <small className="live-source-tag">
+                          {b.booking_source === "walk_in" ? "Walk-in" : "Admin"}
+                        </small>
                       )}
                       <h3>{b.room_name}</h3>
                     </div>
-                    <strong className="live-price">{money(b.total_price)}</strong>
+                    <div style={{ textAlign: "right" }}>
+                      <strong className="live-price">{money(b.total_price)}</strong>
+                      {b.payment_status && (
+                        <small className={`live-pay-tag is-${b.payment_status}`} style={{ marginLeft: "auto" }}>
+                          {b.payment_status.replace("_", " ")}
+                        </small>
+                      )}
+                    </div>
                   </div>
-                  <p className="live-muted live-grid-email" title={b.user_email}>
-                    {b.user_email}
+                  <p className="live-muted live-grid-email" title={b.customer_name || b.user_email || b.customer_email || ""}>
+                    {b.customer_name || b.user_email || b.customer_email || "Walk-in"}
                   </p>
                   <p className="live-muted">
                     {String(b.booking_date).slice(0, 10)} · {b.start_time.slice(0, 5)} – {b.end_time.slice(0, 5)}
@@ -867,7 +1004,7 @@ function Bookings() {
                       className={"live-table-select " + b.status}
                       style={{ marginLeft: "auto" }}
                       aria-label={`Status for ${b.booking_code}`}
-                      disabled={busy || b.status === "cancelled"}
+                      disabled={busy || b.status === "cancelled" || b.status === "completed"}
                       value={b.status}
                       onChange={(e) => void change(b.id, e.target.value)}
                     >
@@ -896,9 +1033,6 @@ function Bookings() {
             <div className="live-card-heading">
               <div>
                 <span className="live-code-pill">{selected.booking_code}</span>
-                {priorityRank.has(selected.id) && (
-                  <small className="live-priority-tag">Priority #{priorityRank.get(selected.id)}</small>
-                )}
                 <h2>{selected.room_name}</h2>
               </div>
               <button
@@ -940,9 +1074,24 @@ function Bookings() {
                 </strong>
               </div>
               <div className="is-full">
-                <span>Customer email</span>
-                <strong>{selected.user_email}</strong>
+                <span>Customer</span>
+                <strong>
+                  {selected.customer_name ? `${selected.customer_name} · ` : ""}
+                  {selected.user_email || selected.customer_email || "Walk-in"}
+                  {selected.customer_phone ? ` · ${selected.customer_phone}` : ""}
+                </strong>
+                {selected.booking_source && (
+                  <small className="live-detail-sub" style={{ textTransform: "capitalize" }}>
+                    Source: {selected.booking_source.replace("_", " ")}
+                  </small>
+                )}
               </div>
+              {selected.cancellation_reason && (
+                <div className="is-full">
+                  <span>Cancellation reason{selected.cancelled_by ? ` (${selected.cancelled_by})` : ""}</span>
+                  <strong>{selected.cancellation_reason}</strong>
+                </div>
+              )}
               <div className="is-full">
                 <span>Instruments</span>
                 <strong>
@@ -997,9 +1146,245 @@ function Bookings() {
                 </button>
               </div>
             )}
+
+            <form className="live-subpanel" onSubmit={savePayment}>
+              <h3>Payment &amp; refunds</h3>
+              <div className="live-detail-grid" style={{ marginBottom: 10 }}>
+                <div>
+                  <span>Payment status</span>
+                  <strong style={{ textTransform: "capitalize" }}>
+                    {(selected.payment_status || "unpaid").replace("_", " ")}
+                  </strong>
+                </div>
+                <div>
+                  <span>Net collected</span>
+                  <strong>{money(selected.net_collected ?? (Number(selected.paid_amount || 0) - Number(selected.refunded_amount || 0)))}</strong>
+                </div>
+              </div>
+              <div className="live-form-grid-2">
+                <label>
+                  Paid ($)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={payDraft.paid_amount}
+                    onChange={(e) => setPayDraft({ ...payDraft, paid_amount: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Refunded ($)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={payDraft.refunded_amount}
+                    onChange={(e) => setPayDraft({ ...payDraft, refunded_amount: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Status (auto if blank)
+                  <select
+                    value={payDraft.payment_status}
+                    onChange={(e) => setPayDraft({ ...payDraft, payment_status: e.target.value })}
+                  >
+                    <option value="">Auto-derive</option>
+                    {["unpaid", "partial", "paid", "refunded", "partially_refunded"].map((v) => (
+                      <option key={v} value={v}>{v.replace("_", " ")}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Method
+                  <input
+                    placeholder="card, cash, transfer"
+                    value={payDraft.payment_method}
+                    onChange={(e) => setPayDraft({ ...payDraft, payment_method: e.target.value })}
+                  />
+                </label>
+                <label className="is-full">
+                  Payment notes
+                  <input
+                    placeholder="Optional receipt or refund note"
+                    value={payDraft.payment_notes}
+                    onChange={(e) => setPayDraft({ ...payDraft, payment_notes: e.target.value })}
+                  />
+                </label>
+              </div>
+              <button type="submit" className="live-secondary live-table-btn" disabled={busy}>
+                Save payment
+              </button>
+            </form>
+
+            {selected.status_history && selected.status_history.length > 0 && (
+              <div className="live-subpanel">
+                <h3>Status history</h3>
+                <ul className="live-history-list">
+                  {selected.status_history.map((h, i) => (
+                    <li key={h.id ?? i}>
+                      <strong>{h.from_status ? `${h.from_status} → ${h.to_status}` : h.to_status}</strong>
+                      <small className="live-muted">
+                        {h.changed_by_email || h.changed_by_role || "system"}
+                        {h.created_at ? ` · ${String(h.created_at).replace("T", " ").slice(0, 16)}` : ""}
+                        {h.reason ? ` · ${h.reason}` : ""}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </aside>
         )}
       </div>
+
+      {showCreate && (
+        <div
+          className="live-modal-backdrop"
+          role="presentation"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowCreate(false); }}
+        >
+          <div className="live-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-create-booking-title">
+            <div className="live-card-heading">
+              <h2 id="admin-create-booking-title">New admin / walk-in booking</h2>
+              <button type="button" className="live-icon-close" aria-label="Close modal" onClick={() => setShowCreate(false)}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <form className="live-form-grid-2" onSubmit={submitCreate} style={{ marginTop: 14 }}>
+              <label>
+                Room
+                <select
+                  required
+                  value={createDraft.room_id}
+                  onChange={(e) => setCreateDraft({ ...createDraft, room_id: e.target.value })}
+                >
+                  <option value="">Select room…</option>
+                  {rooms.map((r) => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Date
+                <input
+                  type="date"
+                  required
+                  value={createDraft.booking_date}
+                  onChange={(e) => setCreateDraft({ ...createDraft, booking_date: e.target.value })}
+                />
+              </label>
+              <label>
+                Start time
+                <input
+                  type="text"
+                  required
+                  placeholder="10:00"
+                  value={createDraft.start_time}
+                  onChange={(e) => setCreateDraft({ ...createDraft, start_time: e.target.value })}
+                />
+              </label>
+              <label>
+                End time
+                <input
+                  type="text"
+                  required
+                  placeholder="12:00"
+                  value={createDraft.end_time}
+                  onChange={(e) => setCreateDraft({ ...createDraft, end_time: e.target.value })}
+                />
+              </label>
+              <label>
+                User ID (optional, blank = walk-in)
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="Walk-in if empty"
+                  value={createDraft.user_id}
+                  onChange={(e) => setCreateDraft({ ...createDraft, user_id: e.target.value })}
+                />
+              </label>
+              <label>
+                Status
+                <select
+                  value={createDraft.status}
+                  onChange={(e) => setCreateDraft({ ...createDraft, status: e.target.value })}
+                >
+                  <option value="confirmed">Confirmed</option>
+                  <option value="pending">Pending</option>
+                </select>
+              </label>
+              <label>
+                Customer name
+                <input
+                  placeholder="Walk-in name"
+                  value={createDraft.customer_name}
+                  onChange={(e) => setCreateDraft({ ...createDraft, customer_name: e.target.value })}
+                />
+              </label>
+              <label>
+                Customer email
+                <input
+                  type="email"
+                  placeholder="customer@example.com"
+                  value={createDraft.customer_email}
+                  onChange={(e) => setCreateDraft({ ...createDraft, customer_email: e.target.value })}
+                />
+              </label>
+              <label>
+                Customer phone
+                <input
+                  placeholder="0412 345 678"
+                  value={createDraft.customer_phone}
+                  onChange={(e) => setCreateDraft({ ...createDraft, customer_phone: e.target.value })}
+                />
+              </label>
+              <label>
+                Payment status
+                <select
+                  value={createDraft.payment_status}
+                  onChange={(e) => setCreateDraft({ ...createDraft, payment_status: e.target.value })}
+                >
+                  {["unpaid", "partial", "paid"].map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Paid amount ($)
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={createDraft.paid_amount}
+                  onChange={(e) => setCreateDraft({ ...createDraft, paid_amount: e.target.value })}
+                />
+              </label>
+              <label>
+                Payment method
+                <input
+                  placeholder="card, cash"
+                  value={createDraft.payment_method}
+                  onChange={(e) => setCreateDraft({ ...createDraft, payment_method: e.target.value })}
+                />
+              </label>
+              <label className="is-full">
+                Notes
+                <textarea
+                  rows={2}
+                  value={createDraft.notes}
+                  onChange={(e) => setCreateDraft({ ...createDraft, notes: e.target.value })}
+                />
+              </label>
+              <div className="is-full" style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                <button type="button" className="live-secondary" onClick={() => setShowCreate(false)}>Cancel</button>
+                <button type="submit" className="live-primary" disabled={busy}>
+                  {busy ? "Creating…" : "Create booking"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -1413,6 +1798,9 @@ function SettingsPanel() {
         is_user_panel_visible: settings.is_user_panel_visible,
         is_fixed_hours: settings.is_fixed_hours,
         fixed_booking_hours: settings.fixed_booking_hours,
+        studio_timezone: settings.studio_timezone || "Australia/Melbourne",
+        opening_hour: Number(settings.opening_hour ?? 10),
+        closing_hour: Number(settings.closing_hour ?? 23),
       });
       await load();
       setNotice("Booking settings saved.");
@@ -1470,7 +1858,14 @@ function SettingsPanel() {
     }
   }
 
-  const core = ["is_user_panel_visible", "is_fixed_hours", "fixed_booking_hours"];
+  const core = [
+    "is_user_panel_visible",
+    "is_fixed_hours",
+    "fixed_booking_hours",
+    "studio_timezone",
+    "opening_hour",
+    "closing_hour",
+  ];
   const customItems = items.filter((i) => !core.includes(i.setting_key));
 
   return (
@@ -1537,6 +1932,55 @@ function SettingsPanel() {
                   }
                 />
               </label>
+              <label>
+                Studio timezone (IANA)
+                <input
+                  type="text"
+                  list="studio-tz-list"
+                  required
+                  placeholder="Australia/Melbourne"
+                  value={settings.studio_timezone || "Australia/Melbourne"}
+                  onChange={(e) =>
+                    setSettings({ ...settings, studio_timezone: e.target.value })
+                  }
+                />
+                <datalist id="studio-tz-list">
+                  <option value="Australia/Melbourne" />
+                  <option value="Australia/Sydney" />
+                  <option value="Australia/Brisbane" />
+                  <option value="Australia/Adelaide" />
+                  <option value="Australia/Perth" />
+                  <option value="UTC" />
+                </datalist>
+              </label>
+              <div className="live-form-grid-2">
+                <label>
+                  Opening hour (0–23)
+                  <input
+                    type="number"
+                    min="0"
+                    max="23"
+                    required
+                    value={settings.opening_hour ?? 10}
+                    onChange={(e) =>
+                      setSettings({ ...settings, opening_hour: Number(e.target.value) })
+                    }
+                  />
+                </label>
+                <label>
+                  Closing hour (1–24)
+                  <input
+                    type="number"
+                    min="1"
+                    max="24"
+                    required
+                    value={settings.closing_hour ?? 23}
+                    onChange={(e) =>
+                      setSettings({ ...settings, closing_hour: Number(e.target.value) })
+                    }
+                  />
+                </label>
+              </div>
               <button className="live-primary" disabled={busy}>
                 {busy ? "Saving…" : "Save settings"}
               </button>
@@ -1652,6 +2096,446 @@ function SettingsPanel() {
           </form>
         </aside>
       </div>
+    </>
+  );
+}
+
+function ClosuresPanel() {
+  const { ask, view } = useAppDialog();
+  const [items, setItems] = useState<Closure[] | null>(null);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [rooms, setRooms] = useState<Item[]>([]);
+  const [page, setPage] = useState(1);
+  const [scopeFilter, setScopeFilter] = useState<"" | "studio" | "room">("");
+  const [upcomingOnly, setUpcomingOnly] = useState(true);
+  const [draft, setDraft] = useState({
+    room_id: "",
+    start_date: "",
+    end_date: "",
+    start_time: "",
+    end_time: "",
+    reason: "",
+  });
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function load(targetPage = page) {
+    const params: Record<string, string | number | boolean> = {
+      page: targetPage,
+      limit: 25,
+      upcoming: upcomingOnly,
+    };
+    if (scopeFilter) params.scope = scopeFilter;
+    const res = await closuresApi.listPage<Closure>(params);
+    setItems(res.items);
+    setPagination(res.pagination);
+  }
+
+  useEffect(() => {
+    roomsApi.adminList<Item>().then(setRooms).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    load(page).catch((e) => setError(message(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, scopeFilter, upcomingOnly]);
+
+  async function createClosure(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const payload: {
+        room_id?: number | null;
+        start_date: string;
+        end_date?: string;
+        start_time?: string;
+        end_time?: string;
+        reason: string;
+      } = {
+        room_id: draft.room_id ? Number(draft.room_id) : null,
+        start_date: draft.start_date,
+        reason: draft.reason.trim(),
+      };
+      if (draft.end_date) payload.end_date = draft.end_date;
+      if (draft.start_time && draft.end_time) {
+        payload.start_time = draft.start_time;
+        payload.end_time = draft.end_time;
+      }
+      await closuresApi.create(payload);
+      setDraft({ room_id: "", start_date: "", end_date: "", start_time: "", end_time: "", reason: "" });
+      setNotice("Closure created.");
+      setPage(1);
+      await load(1);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeClosure(c: Closure) {
+    if ((await ask({ title: `Remove closure "${c.reason}"?` })) === null) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await closuresApi.remove(c.id);
+      setNotice("Closure removed.");
+      await load(page);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {view}
+      <Feedback error={error} notice={notice} />
+      <div className="live-columns">
+        <div>
+          <div className="live-section-head">
+            <div>
+              <h2>Room blackouts &amp; closures</h2>
+              <p>Block specific dates or hours for a room or the entire studio without changing room status.</p>
+            </div>
+            <div className="live-table-actions">
+              <span className="live-count-pill">{pagination?.total ?? (items?.length || 0)} closures</span>
+              <select
+                aria-label="Filter scope"
+                className="live-table-select"
+                value={scopeFilter}
+                onChange={(e) => { setPage(1); setScopeFilter(e.target.value as "" | "studio" | "room"); }}
+              >
+                <option value="">All scopes</option>
+                <option value="studio">Studio-wide</option>
+                <option value="room">Specific room</option>
+              </select>
+              <label className="live-check" style={{ margin: 0, fontSize: 13 }}>
+                <input
+                  type="checkbox"
+                  checked={upcomingOnly}
+                  onChange={(e) => { setPage(1); setUpcomingOnly(e.target.checked); }}
+                />
+                Upcoming only
+              </label>
+            </div>
+          </div>
+
+          {items === null && !error && (
+            <div className="live-card"><p className="live-muted">Loading closures…</p></div>
+          )}
+          {items && items.length === 0 && (
+            <p className="live-empty">No closures found for this filter.</p>
+          )}
+          {items && items.length > 0 && (
+            <div className="live-card live-table-card">
+              <div className="live-table-wrap">
+                <table className="live-table">
+                  <thead>
+                    <tr>
+                      <th>Scope</th>
+                      <th>Dates</th>
+                      <th>Hours</th>
+                      <th>Reason</th>
+                      <th className="live-table-action">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((c) => (
+                      <tr key={c.id}>
+                        <td>
+                          <span className="live-code-pill">
+                            {c.room_id ? c.room_name || `Room #${c.room_id}` : "Studio-wide"}
+                          </span>
+                        </td>
+                        <td>
+                          <strong>{String(c.start_date).slice(0, 10)}</strong>
+                          {c.end_date && String(c.end_date).slice(0, 10) !== String(c.start_date).slice(0, 10) && (
+                            <small className="live-table-sub">to {String(c.end_date).slice(0, 10)}</small>
+                          )}
+                        </td>
+                        <td>
+                          {c.start_time && c.end_time
+                            ? `${hhmm(c.start_time)} – ${hhmm(c.end_time)}`
+                            : "Full day"}
+                        </td>
+                        <td>{c.reason}</td>
+                        <td className="live-table-action">
+                          <button
+                            type="button"
+                            className="live-secondary live-danger-btn live-table-btn"
+                            disabled={busy}
+                            onClick={() => void removeClosure(c)}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          <PaginationBar pagination={pagination} busy={busy} onPage={(p) => setPage(p)} />
+        </div>
+
+        <aside className="live-panel">
+          <h2>Add closure</h2>
+          <p className="live-muted" style={{ marginBottom: 12 }}>
+            Overlapping pending or confirmed bookings will block creation until cancelled or rescheduled.
+          </p>
+          <form className="live-form" onSubmit={createClosure}>
+            <label>
+              Scope / Room
+              <select
+                value={draft.room_id}
+                onChange={(e) => setDraft({ ...draft, room_id: e.target.value })}
+              >
+                <option value="">Studio-wide (all rooms)</option>
+                {rooms.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="live-form-grid-2">
+              <label>
+                Start date
+                <input
+                  type="date"
+                  required
+                  value={draft.start_date}
+                  onChange={(e) => setDraft({ ...draft, start_date: e.target.value })}
+                />
+              </label>
+              <label>
+                End date (optional)
+                <input
+                  type="date"
+                  value={draft.end_date}
+                  onChange={(e) => setDraft({ ...draft, end_date: e.target.value })}
+                />
+              </label>
+              <label>
+                Start time (optional)
+                <input
+                  type="text"
+                  placeholder="10:00"
+                  value={draft.start_time}
+                  onChange={(e) => setDraft({ ...draft, start_time: e.target.value })}
+                />
+              </label>
+              <label>
+                End time (optional)
+                <input
+                  type="text"
+                  placeholder="16:00"
+                  value={draft.end_time}
+                  onChange={(e) => setDraft({ ...draft, end_time: e.target.value })}
+                />
+              </label>
+            </div>
+            <label>
+              Reason
+              <input
+                type="text"
+                required
+                maxLength={255}
+                placeholder="e.g. Christmas Studio Holiday"
+                value={draft.reason}
+                onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+              />
+            </label>
+            <InlineFeedback error={error} />
+            <button type="submit" className="live-primary" disabled={busy}>
+              {busy ? "Saving…" : "Create closure"}
+            </button>
+          </form>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function ContactsPanel() {
+  const [items, setItems] = useState<ContactInquiry[] | null>(null);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
+  const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function copyEmail(c: ContactInquiry) {
+    try {
+      await navigator.clipboard.writeText(c.email);
+      setCopiedId(c.id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === c.id ? null : prev)), 2000);
+    } catch {
+      setError(`Could not copy email. Email address: ${c.email}`);
+    }
+  }
+
+  async function load(targetPage = page, search = query) {
+    setBusy(true);
+    setError("");
+    try {
+      const params: Record<string, string | number> = { page: targetPage, limit: 25 };
+      if (search.trim()) params.search = search.trim();
+      const res = await contactsApi.adminListPage<ContactInquiry>(params);
+      setItems(res.items);
+      setPagination(res.pagination);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    void load(page, query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, query]);
+
+  return (
+    <>
+      <Feedback error={error} />
+      <div className="live-section-head">
+        <div>
+          <h2>Contact inquiries</h2>
+          <p>Messages submitted from the public Contact page, newest first.</p>
+        </div>
+        <div className="live-table-actions">
+          <span className="live-count-pill">{pagination?.total ?? (items?.length || 0)} inquiries</span>
+          <div className="live-chart-switch" role="group" aria-label="Inquiries layout">
+            <button type="button" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}>
+              <LayoutGrid size={14} aria-hidden="true" />
+              Cards
+            </button>
+            <button type="button" aria-pressed={viewMode === "table"} onClick={() => setViewMode("table")}>
+              <Table2 size={14} aria-hidden="true" />
+              Table
+            </button>
+          </div>
+          <span className="live-search-wrap">
+            <Search size={15} aria-hidden="true" />
+            <input
+              placeholder="Search name, email, phone, or message"
+              value={query}
+              onChange={(e) => { setPage(1); setQuery(e.target.value); }}
+            />
+            {query && (
+              <button
+                type="button"
+                className="live-search-clear"
+                aria-label="Clear search"
+                onClick={() => { setPage(1); setQuery(""); }}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+          <button type="button" className="live-secondary" disabled={busy} onClick={() => void load(page, query)}>
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {items === null && !error && (
+        <div className="live-card"><p className="live-muted">Loading inquiries…</p></div>
+      )}
+      {items && items.length === 0 && (
+        <p className="live-empty">No contact inquiries found.</p>
+      )}
+      {items && items.length > 0 && viewMode === "grid" && (
+        <div className="live-inquiry-grid">
+          {items.map((c) => (
+            <article className="live-card live-inquiry-card" key={c.id}>
+              <div className="live-card-heading">
+                <div>
+                  <h3>{c.name}</h3>
+                  <small className="live-muted">
+                    {c.email} · {String(c.created_at).replace("T", " ").slice(0, 16)}
+                  </small>
+                </div>
+                <span className="live-code-pill">#{c.id}</span>
+              </div>
+              <p className="live-inquiry-msg">{c.message}</p>
+              <div className="live-card-actions">
+                <a
+                  className="live-secondary live-table-btn"
+                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(c.email)}&su=${encodeURIComponent("Re: Your inquiry at The Band Booth")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Reply in Gmail
+                </a>
+                <a
+                  className="live-secondary live-table-btn"
+                  href={`mailto:${c.email}?subject=${encodeURIComponent("Re: Your inquiry at The Band Booth")}`}
+                >
+                  Mail app
+                </a>
+                <button
+                  type="button"
+                  className="live-secondary live-table-btn"
+                  onClick={() => void copyEmail(c)}
+                >
+                  {copiedId === c.id ? "Copied!" : "Copy email"}
+                </button>
+                {c.phone && (
+                  <a className="live-secondary live-table-btn" href={`tel:${c.phone.replace(/\s+/g, "")}`}>
+                    Call {c.phone}
+                  </a>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {items && items.length > 0 && viewMode === "table" && (
+        <div className="live-card live-table-card">
+          <div className="live-table-wrap">
+            <table className="live-table">
+              <thead>
+                <tr>
+                  <th>Sender</th>
+                  <th>Contact</th>
+                  <th>Message</th>
+                  <th>Received</th>
+                  <th className="live-table-action">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((c) => (
+                  <tr key={c.id}>
+                    <td><strong>{c.name}</strong></td>
+                    <td>
+                      <a href={`mailto:${c.email}`}>{c.email}</a>
+                      {c.phone && <small className="live-table-sub">{c.phone}</small>}
+                    </td>
+                    <td style={{ maxWidth: 420, whiteSpace: "normal" }}>{c.message}</td>
+                    <td>{String(c.created_at).replace("T", " ").slice(0, 16)}</td>
+                    <td className="live-table-action">
+                      <a className="live-secondary live-table-btn" href={`mailto:${c.email}`}>
+                        Reply
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      <PaginationBar pagination={pagination} busy={busy} onPage={(p) => setPage(p)} />
     </>
   );
 }
