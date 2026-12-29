@@ -44,8 +44,18 @@ type AdminBooking = {
   booking_code: string;
   room_id: number;
   room_name: string;
-  user_id: number;
-  user_email: string;
+  user_id?: number | null;
+  user_email?: string | null;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  customer_phone?: string | null;
+  booking_source?: string;
+  payment_status?: string;
+  paid_amount?: number;
+  refunded_amount?: number;
+  net_collected?: number;
+  payment_method?: string | null;
+  payment_notes?: string | null;
   booking_date: string;
   start_time: string;
   end_time: string;
@@ -67,6 +77,8 @@ type SettingsMap = Record<string, unknown> & {
   is_fixed_hours?: boolean | string;
   fixed_booking_hours?: number | string;
   studio_timezone?: string;
+  opening_hour?: number | string;
+  closing_hour?: number | string;
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -89,10 +101,19 @@ type Overview = {
     cancelled: number;
     today_active: number;
     upcoming: number;
+    created_today?: number;
     total_hours_booked: number;
     cancellation_rate_percent: number;
   };
-  revenue: { total: number; today: number; this_month: number };
+  revenue: {
+    total: number;
+    today: number;
+    this_month: number;
+    earned_value?: number;
+    upcoming_booked_value?: number;
+    collected_revenue?: number;
+    refunded_total?: number;
+  };
   users: { total: number; active: number; suspended: number; archived: number; verified: number };
   rooms: { total: number; active: number; maintenance: number; inactive: number };
   instruments: {
@@ -110,7 +131,11 @@ type Overview = {
   recent_bookings: Array<{
     id: number;
     booking_code: string;
-    user_email?: string;
+    user_email?: string | null;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    booking_source?: string;
+    payment_status?: string;
     room_name: string;
     booking_date: string;
     start_time: string;
@@ -118,11 +143,72 @@ type Overview = {
     status: string;
     total_price: number | string;
   }>;
+  recent_activity?: Array<{
+    id?: number;
+    booking_id?: number;
+    booking_code?: string;
+    from_status?: string | null;
+    to_status: string;
+    changed_by_email?: string | null;
+    changed_by_role?: string | null;
+    reason?: string | null;
+    created_at?: string;
+  }>;
+};
+
+type OccupancyReport = {
+  settings_window: { opening_hour: number; closing_hour: number; daily_open_hours: number };
+  summary: {
+    rooms_count: number;
+    total_bookings: number;
+    total_capacity_hours: number;
+    total_booked_hours: number;
+    in_window_booked_hours: number;
+    overall_occupancy_percent: number;
+  };
+  per_room_occupancy: Array<{
+    room_id: number;
+    room_name: string;
+    status: string;
+    capacity_hours: number;
+    booked_hours: number;
+    in_window_hours?: number;
+    occupancy_percent: number;
+  }>;
+  weekday_occupancy?: Array<{
+    weekday: number;
+    label: string;
+    booked_hours: number;
+    occupancy_percent: number;
+  }>;
+};
+
+type CancellationReport = {
+  summary: {
+    total_bookings_in_range: number;
+    total_cancelled: number;
+    cancellation_rate_percent: number;
+    cancelled_value_lost: number;
+    cancelled_hours_lost: number;
+    refunded_total: number;
+  };
+  by_actor: { user: number; admin: number; unknown: number };
+  notice_window: { under_24h: number; between_24h_48h: number; over_48h: number; unknown: number };
+  top_reasons: Array<{ reason: string; count: number }>;
 };
 
 type Analytics = {
   range: { from_date: string; to_date: string; room_id: number | null };
-  totals: { bookings_count: number; hours_booked: number; revenue: number };
+  totals: {
+    bookings_count: number;
+    hours_booked: number;
+    revenue: number;
+    earned_value?: number;
+    upcoming_booked_value?: number;
+    booked_value_total?: number;
+    collected_revenue?: number;
+    refunded_total?: number;
+  };
   daily_trend: Array<{
     date: string;
     bookings_count: number;
@@ -168,7 +254,7 @@ type Analytics = {
   }>;
 };
 
-const money = (value: number | string) => `$${Number(value || 0).toFixed(2)}`;
+const money = (value: number | string | null | undefined) => `$${Number(value || 0).toFixed(2)}`;
 const shortDay = (iso: string) => {
   const parts = iso.split("-");
   if (parts.length !== 3) return iso;
@@ -231,12 +317,16 @@ type RoomMetric = "revenue" | "hours_booked" | "bookings_count";
 export default function AdminDashboard() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [occupancy, setOccupancy] = useState<OccupancyReport | null>(null);
+  const [cancellations, setCancellations] = useState<CancellationReport | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [settingsMap, setSettingsMap] = useState<SettingsMap | null>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("revenue");
   const [roomMetric, setRoomMetric] = useState<RoomMetric>("revenue");
   const [roomFilter, setRoomFilter] = useState("");
+  const [bookingSource, setBookingSource] = useState("");
+  const [pricingMode, setPricingMode] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [selectedBooking, setSelectedBooking] = useState<AdminBooking | null>(null);
@@ -278,24 +368,39 @@ export default function AdminDashboard() {
     return { from_date: shift(-7), to_date: shift(22) };
   }
 
-  async function load(next?: { from_date?: string; to_date?: string; room_id?: string }) {
+  async function load(next?: {
+    from_date?: string;
+    to_date?: string;
+    room_id?: string;
+    booking_source?: string;
+    pricing_mode?: string;
+  }) {
     setLoading(true);
     setError("");
     const from = next?.from_date ?? fromDate;
     const to = next?.to_date ?? toDate;
     const roomId = next?.room_id ?? roomFilter;
-    const params: Record<string, string> = {};
-    if (from) params.from_date = from;
-    if (to) params.to_date = to;
-    if (roomId) params.room_id = roomId;
+    const source = next?.booking_source ?? bookingSource;
+    const mode = next?.pricing_mode ?? pricingMode;
+    const baseParams: Record<string, string> = {};
+    if (from) baseParams.from_date = from;
+    if (to) baseParams.to_date = to;
+    if (roomId) baseParams.room_id = roomId;
+    const analyticsParams: Record<string, string> = { ...baseParams };
+    if (source) analyticsParams.booking_source = source;
+    if (mode) analyticsParams.pricing_mode = mode;
     try {
-      const [overviewRes, analyticsRes, bookingRows] = await Promise.all([
+      const [overviewRes, analyticsRes, occRes, cancelRes, bookingRows] = await Promise.all([
         api.get("/admin/dashboard/overview"),
-        api.get("/admin/dashboard/analytics", { params }),
-        getAll<AdminBooking>("/admin/bookings", params),
+        api.get("/admin/dashboard/analytics", { params: analyticsParams }),
+        api.get("/admin/dashboard/occupancy", { params: baseParams }).catch(() => null),
+        api.get("/admin/dashboard/cancellations", { params: baseParams }).catch(() => null),
+        getAll<AdminBooking>("/admin/bookings", baseParams),
       ]);
       setOverview(overviewRes.data.data);
       setAnalytics(analyticsRes.data.data);
+      setOccupancy(occRes?.data?.data || null);
+      setCancellations(cancelRes?.data?.data || null);
       setBookings(bookingRows);
       const range = analyticsRes.data.data?.range;
       if (range?.from_date) setFromDate(range.from_date);
@@ -577,13 +682,26 @@ export default function AdminDashboard() {
           <div className="live-dash-kpis">
             <article className="live-stat-card is-cyan">
               <div className="live-stat-head">
-                <span>Revenue (total)</span>
+                <span>Revenue (booked)</span>
                 <DollarSign size={16} aria-hidden="true" />
               </div>
               <strong>{money(overview.revenue.total)} AUD</strong>
-              <small className="live-stat-sub">
-                Today: {money(overview.revenue.today)} · Month: {money(overview.revenue.this_month)}
-              </small>
+              <div className="live-kpi-meta">
+                <span>Today <b>{money(overview.revenue.today)}</b></span>
+                <span>Month <b>{money(overview.revenue.this_month)}</b></span>
+                {overview.revenue.earned_value != null && (
+                  <span>Earned <b>{money(overview.revenue.earned_value)}</b></span>
+                )}
+                {overview.revenue.collected_revenue != null && (
+                  <span>Collected <b>{money(overview.revenue.collected_revenue)}</b></span>
+                )}
+                {overview.revenue.upcoming_booked_value != null && (
+                  <span>Upcoming <b>{money(overview.revenue.upcoming_booked_value)}</b></span>
+                )}
+                {Number(overview.revenue.refunded_total || 0) > 0 && (
+                  <span>Refunded <b>{money(overview.revenue.refunded_total)}</b></span>
+                )}
+              </div>
             </article>
 
             <article className="live-stat-card is-ink">
@@ -592,9 +710,14 @@ export default function AdminDashboard() {
                 <CalendarDays size={16} aria-hidden="true" />
               </div>
               <strong>{overview.bookings.total}</strong>
-              <small className="live-stat-sub">
-                Upcoming: {overview.bookings.upcoming} · Active today: {overview.bookings.today_active} · {overview.bookings.total_hours_booked}h booked
-              </small>
+              <div className="live-kpi-meta">
+                <span>Upcoming <b>{overview.bookings.upcoming}</b></span>
+                <span>Active today <b>{overview.bookings.today_active}</b></span>
+                <span>Hours <b>{overview.bookings.total_hours_booked}h</b></span>
+                {overview.bookings.created_today != null && (
+                  <span>New today <b>{overview.bookings.created_today}</b></span>
+                )}
+              </div>
             </article>
 
             <article className="live-stat-card is-green">
@@ -642,7 +765,7 @@ export default function AdminDashboard() {
             </article>
           </div>
 
-          <div className="live-columns" style={{ marginTop: 22 }}>
+          <div className="live-columns live-overview-cols" style={{ marginTop: 22 }}>
             <div>
               <div className="live-section-head">
                 <div>
@@ -664,7 +787,7 @@ export default function AdminDashboard() {
                           <th>Date &amp; time</th>
                           <th className="is-num">Total</th>
                           <th>Status</th>
-                          <th className="live-table-action"></th>
+                          <th className="live-table-action">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -672,16 +795,35 @@ export default function AdminDashboard() {
                           <tr key={b.id} className={selectedBooking?.id === b.id ? "is-selected" : undefined}>
                             <td>
                               <strong>{b.room_name}</strong>
-                              <small className="live-table-sub">{b.booking_code}</small>
+                              <small className="live-table-sub">
+                                {b.booking_code}
+                                {b.booking_source && b.booking_source !== "web" && (
+                                  <span className="live-source-tag">
+                                    {b.booking_source === "walk_in" ? "Walk-in" : "Admin"}
+                                  </span>
+                                )}
+                              </small>
                             </td>
-                            <td className="live-table-email" title={b.user_email || ""}>{b.user_email || "—"}</td>
+                            <td className="live-table-email" title={b.customer_name || b.user_email || b.customer_email || ""}>
+                              <span>{b.customer_name || b.user_email || b.customer_email || "Walk-in"}</span>
+                              {b.customer_name && (b.user_email || b.customer_email) && (
+                                <small className="live-table-sub">{b.user_email || b.customer_email}</small>
+                              )}
+                            </td>
                             <td>
                               <strong>{String(b.booking_date).slice(0, 10)}</strong>
                               <small className="live-table-sub">
                                 {String(b.start_time).slice(0, 5)}–{String(b.end_time).slice(0, 5)}
                               </small>
                             </td>
-                            <td className="is-num"><strong>{money(b.total_price)}</strong></td>
+                            <td className="is-num">
+                              <strong>{money(b.total_price)}</strong>
+                              {b.payment_status && (
+                                <small className={`live-pay-tag is-${b.payment_status}`} style={{ marginLeft: "auto" }}>
+                                  {b.payment_status.replace("_", " ")}
+                                </small>
+                              )}
+                            </td>
                             <td><span className={"live-status " + b.status}>{b.status}</span></td>
                             <td className="live-table-action">
                               <button
@@ -784,35 +926,52 @@ export default function AdminDashboard() {
               ))}
             </select>
           </label>
-          <div className="live-filter-actions">
-            <div className="live-preset-row" role="group" aria-label="Quick date presets">
-              {(
-                [
-                  ["this_month", "This month"],
-                  ["last_month", "Last month"],
-                  ["last_30", "Last 30 days"],
-                ] as const
-              ).map(([key, label]) => {
-                const r = presetRanges[key];
-                const active = fromDate === r.from_date && toDate === r.to_date;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`live-preset-btn${active ? " is-active" : ""}`}
-                    aria-pressed={active}
-                    disabled={loading}
-                    onClick={() => applyPreset(key)}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-            <button className="live-primary" type="submit" disabled={loading}>
-              {loading ? "Loading..." : "Apply filters"}
-            </button>
+          <label>
+            Source
+            <select value={bookingSource} onChange={(e) => setBookingSource(e.target.value)}>
+              <option value="">All sources</option>
+              <option value="web">Web</option>
+              <option value="walk_in">Walk-in</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <label>
+            Pricing
+            <select value={pricingMode} onChange={(e) => setPricingMode(e.target.value)}>
+              <option value="">All modes</option>
+              <option value="flat_session">Flat session</option>
+              <option value="hourly">Hourly</option>
+            </select>
+          </label>
+        </div>
+        <div className="live-filters-foot">
+          <div className="live-preset-row" role="group" aria-label="Quick date presets">
+            {(
+              [
+                ["this_month", "This month"],
+                ["last_month", "Last month"],
+                ["last_30", "Last 30 days"],
+              ] as const
+            ).map(([key, label]) => {
+              const r = presetRanges[key];
+              const active = fromDate === r.from_date && toDate === r.to_date;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`live-preset-btn${active ? " is-active" : ""}`}
+                  aria-pressed={active}
+                  disabled={loading}
+                  onClick={() => applyPreset(key)}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
+          <button className="live-primary" type="submit" disabled={loading}>
+            {loading ? "Loading..." : "Apply filters"}
+          </button>
         </div>
       </form>
 
@@ -825,9 +984,16 @@ export default function AdminDashboard() {
                 <DollarSign size={16} aria-hidden="true" />
               </div>
               <strong>{money(analytics.totals.revenue)} AUD</strong>
-              <small className="live-stat-sub">
-                Realised {money(realisedRevenue)} · Upcoming {money(upcomingRevenue)}
-              </small>
+              <div className="live-kpi-meta">
+                <span>Earned <b>{money(analytics.totals.earned_value ?? realisedRevenue)}</b></span>
+                <span>Upcoming <b>{money(analytics.totals.upcoming_booked_value ?? upcomingRevenue)}</b></span>
+                {analytics.totals.collected_revenue != null && (
+                  <span>Collected <b>{money(analytics.totals.collected_revenue)}</b></span>
+                )}
+                {Number(analytics.totals.refunded_total || 0) > 0 && (
+                  <span>Refunded <b>{money(analytics.totals.refunded_total)}</b></span>
+                )}
+              </div>
             </article>
             <article className="live-stat-card is-green">
               <div className="live-stat-head">
@@ -1326,7 +1492,9 @@ export default function AdminDashboard() {
                 <div className="live-rule-card">
                   <span>Booking mode</span>
                   <strong>{settingsMap ? asBool(settingsMap.is_fixed_hours) ? `Fixed ${settingsMap.fixed_booking_hours ?? 6}h` : "Flexible hours" : "—"}</strong>
-                  <small className="live-muted">Whole-hour start and end times.</small>
+                  <small className="live-muted">
+                    Open {settingsMap?.opening_hour ?? 10}:00–{settingsMap?.closing_hour ?? 23}:00 · {timezone}
+                  </small>
                 </div>
                 <div className={`live-rule-card${(overview?.bookings.pending || 0) > 0 ? " is-alert" : ""}`}>
                   <span>Pending bookings</span>
@@ -1342,6 +1510,125 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </section>
+
+            {occupancy && (
+              <section className="live-card live-chart-card">
+                <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                  <div>
+                    <h3>Room occupancy &amp; utilization</h3>
+                    <p className="live-muted">
+                      Studio window {occupancy.settings_window.opening_hour}:00–{occupancy.settings_window.closing_hour}:00 ({occupancy.summary.in_window_booked_hours}h / {occupancy.summary.total_capacity_hours}h)
+                    </p>
+                  </div>
+                  <span className="live-count-pill">{occupancy.summary.overall_occupancy_percent}%</span>
+                </div>
+                <div className="live-breakdown-list">
+                  {occupancy.per_room_occupancy.map((r) => (
+                    <div key={r.room_id} className="live-breakdown-row">
+                      <div style={{ flex: 1 }}>
+                        <strong>{r.room_name}</strong>
+                        <div className="live-occ-bar">
+                          <span style={{ width: `${Math.min(100, r.occupancy_percent)}%` }} />
+                        </div>
+                      </div>
+                      <small className="live-muted">
+                        {r.in_window_hours ?? r.booked_hours}h / {r.capacity_hours}h · {r.occupancy_percent}%
+                      </small>
+                    </div>
+                  ))}
+                </div>
+                {occupancy.weekday_occupancy && occupancy.weekday_occupancy.length > 0 && (
+                  <div className="live-occ-weekdays" aria-label="Weekday occupancy">
+                    {occupancy.weekday_occupancy.map((wd) => (
+                      <div className="live-occ-wd" key={wd.weekday} title={`${wd.label}: ${wd.booked_hours}h (${wd.occupancy_percent}%)`}>
+                        <div className="live-occ-wd-track">
+                          <div className="live-occ-wd-fill" style={{ height: `${Math.min(100, wd.occupancy_percent)}%` }} />
+                        </div>
+                        <span>{wd.label.slice(0, 3)}</span>
+                        <strong>{wd.occupancy_percent}%</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {cancellations && (
+              <section className="live-card live-chart-card">
+                <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                  <div>
+                    <h3>Cancellation report</h3>
+                    <p className="live-muted">
+                      {cancellations.summary.total_cancelled} cancelled ({cancellations.summary.cancellation_rate_percent}%) · {money(cancellations.summary.cancelled_value_lost)} lost
+                    </p>
+                  </div>
+                  <span className="live-count-pill">{cancellations.summary.cancelled_hours_lost}h lost</span>
+                </div>
+                <div className="live-detail-grid live-detail-grid-3">
+                  <div>
+                    <span>&lt;24h notice</span>
+                    <strong>{cancellations.notice_window.under_24h}</strong>
+                  </div>
+                  <div>
+                    <span>24–48h notice</span>
+                    <strong>{cancellations.notice_window.between_24h_48h}</strong>
+                  </div>
+                  <div>
+                    <span>&gt;48h notice</span>
+                    <strong>{cancellations.notice_window.over_48h}</strong>
+                  </div>
+                  <div>
+                    <span>By customer</span>
+                    <strong>{cancellations.by_actor.user}</strong>
+                  </div>
+                  <div>
+                    <span>By admin</span>
+                    <strong>{cancellations.by_actor.admin}</strong>
+                  </div>
+                  <div>
+                    <span>Refunded</span>
+                    <strong>{money(cancellations.summary.refunded_total)}</strong>
+                  </div>
+                </div>
+                {cancellations.top_reasons.length > 0 && (
+                  <div className="live-breakdown-list" style={{ marginTop: 10 }}>
+                    {cancellations.top_reasons.slice(0, 4).map((item) => (
+                      <div className="live-breakdown-row" key={item.reason}>
+                        <strong>{item.reason}</strong>
+                        <small className="live-muted">{item.count}</small>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {overview?.recent_activity && overview.recent_activity.length > 0 && (
+              <section className="live-card live-chart-card live-chart-wide">
+                <div className="live-card-heading" style={{ marginBottom: 14 }}>
+                  <div>
+                    <h3>Recent booking activity</h3>
+                    <p className="live-muted">Latest status &amp; payment audit trail</p>
+                  </div>
+                  <span className="live-count-pill">{overview.recent_activity.length} events</span>
+                </div>
+                <ul className="live-history-list">
+                  {overview.recent_activity.map((act, idx) => (
+                    <li key={act.id ?? idx}>
+                      <strong>
+                        {act.booking_code ? `${act.booking_code} · ` : ""}
+                        {act.from_status ? `${act.from_status} → ${act.to_status}` : act.to_status}
+                      </strong>
+                      <small className="live-muted">
+                        {act.changed_by_email || act.changed_by_role || "system"}
+                        {act.created_at ? ` · ${String(act.created_at).replace("T", " ").slice(0, 16)}` : ""}
+                        {act.reason ? ` · ${act.reason}` : ""}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         </>
       )}
@@ -1379,6 +1666,23 @@ export default function AdminDashboard() {
                 <strong>{money(selectedBooking.total_price)} AUD</strong>
               </div>
               <div>
+                <span>Payment</span>
+                <strong style={{ textTransform: "capitalize" }}>
+                  {(selectedBooking.payment_status || "unpaid").replace("_", " ")}
+                </strong>
+                <small className="live-detail-sub">
+                  Paid {money(selectedBooking.paid_amount)}
+                  {Number(selectedBooking.refunded_amount || 0) > 0 ? ` · Refunded ${money(selectedBooking.refunded_amount)}` : ""}
+                  {selectedBooking.payment_method ? ` · ${selectedBooking.payment_method}` : ""}
+                </small>
+              </div>
+              <div>
+                <span>Source</span>
+                <strong style={{ textTransform: "capitalize" }}>
+                  {(selectedBooking.booking_source || "web").replace("_", " ")}
+                </strong>
+              </div>
+              <div>
                 <span>Date</span>
                 <strong>{String(selectedBooking.booking_date).slice(0, 10)}</strong>
               </div>
@@ -1389,8 +1693,12 @@ export default function AdminDashboard() {
                 </strong>
               </div>
               <div className="is-full">
-                <span>Customer email</span>
-                <strong>{selectedBooking.user_email || "—"}</strong>
+                <span>Customer</span>
+                <strong>
+                  {selectedBooking.customer_name ? `${selectedBooking.customer_name} · ` : ""}
+                  {selectedBooking.user_email || selectedBooking.customer_email || "Walk-in"}
+                  {selectedBooking.customer_phone ? ` · ${selectedBooking.customer_phone}` : ""}
+                </strong>
               </div>
               <div className="is-full">
                 <span>Instruments</span>
@@ -1406,7 +1714,7 @@ export default function AdminDashboard() {
               </div>
               {selectedBooking.cancellation_reason && (
                 <div className="is-full">
-                  <span>Cancellation reason</span>
+                  <span>Cancellation reason{selectedBooking.cancelled_by ? ` (${selectedBooking.cancelled_by})` : ""}</span>
                   <strong>{selectedBooking.cancellation_reason}</strong>
                 </div>
               )}

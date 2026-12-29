@@ -13,6 +13,7 @@ import {
 import "./BookingWorkspace.css";
 import AdminCharts, { netOnline } from "./AdminCharts";
 import { useAuthSession, signOutAuth } from "../utils/auth";
+import { api, message as apiMessage } from "../utils/api";
 import {
   Activity,
   ArrowUpRight,
@@ -22,6 +23,7 @@ import {
   Check,
   Clock3,
   DollarSign,
+  LockKeyhole,
   LogOut,
   MapPin,
   Percent,
@@ -102,6 +104,14 @@ export function ProfilePopup({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwPending, setPwPending] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwNotice, setPwNotice] = useState("");
+
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -116,12 +126,111 @@ export function ProfilePopup({ close }: { close: () => void }) {
     try { await signOutAuth(); close(); }
     catch { setMessage("Could not sign out. Please try again."); setPending(false); }
   }
+  async function handleChangePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!session) return;
+    setPwError("");
+    setPwNotice("");
+    if (newPassword !== confirmPassword) {
+      setPwError("New passwords do not match.");
+      return;
+    }
+    if (newPassword === oldPassword) {
+      setPwError("New password must be different from old password.");
+      return;
+    }
+    setPwPending(true);
+    try {
+      const res = await api.patch<{ message?: string }>("/user/auth/change-password", {
+        old_password: oldPassword,
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      });
+      setPwNotice(res.data?.message || "Password changed successfully.");
+      setOldPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setPwError(apiMessage(err));
+    } finally {
+      setPwPending(false);
+    }
+  }
   return createPortal(<dialog ref={dialog} className="booking-dialog profile-dialog" aria-labelledby="profile-title" onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="profile-heading">
       <div><p className="section-label">YOUR ACCOUNT</p><h2 id="profile-title">Your profile.</h2></div>
       <button type="button" className="profile-close" aria-label="Close profile" onClick={close}><X size={22} /></button>
     </div>
     <div className="profile-identity"><span className="auth-avatar" aria-hidden="true">{session.user.email.slice(0, 2).toUpperCase()}</span><div><strong>Account email</strong><p>{session.user.email}</p></div></div>
+    {session.user.role === "user" && (
+      <div style={{ margin: "10px 0", padding: "11px 13px", borderRadius: 10, border: "1px solid #d5e2df", background: "#f7faf9" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <div>
+            <strong style={{ fontSize: 13.5 }}>Password</strong>
+            <p style={{ margin: "1px 0 0", fontSize: 12, color: "#5d6f6d" }}>Update your account password.</p>
+          </div>
+          <button
+            type="button"
+            className="auth-signout"
+            style={{ padding: "6px 11px", fontSize: 12.5 }}
+            onClick={() => {
+              setPwOpen((prev) => !prev);
+              setPwError("");
+              setPwNotice("");
+            }}
+          >
+            <LockKeyhole size={13} aria-hidden="true" />
+            {pwOpen ? "Close" : "Change password"}
+          </button>
+        </div>
+        {pwOpen && (
+          <form onSubmit={handleChangePassword} style={{ display: "grid", gap: 8, marginTop: 10 }}>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+              Current password
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={oldPassword}
+                onChange={(e) => setOldPassword(e.target.value)}
+                style={{ padding: "7px 10px", borderRadius: 7, border: "1px solid #c5d4d0", background: "#fff", font: "inherit", fontSize: 13 }}
+              />
+            </label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+              <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                New password
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  style={{ padding: "7px 10px", borderRadius: 7, border: "1px solid #c5d4d0", background: "#fff", font: "inherit", fontSize: 13, minWidth: 0 }}
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                Confirm new password
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  style={{ padding: "7px 10px", borderRadius: 7, border: "1px solid #c5d4d0", background: "#fff", font: "inherit", fontSize: 13, minWidth: 0 }}
+                />
+              </label>
+            </div>
+            {pwError && <p role="alert" style={{ margin: 0, color: "#9b2828", fontSize: 12 }}>{pwError}</p>}
+            {pwNotice && <p role="status" style={{ margin: 0, color: "#176846", fontSize: 12, fontWeight: 600 }}>{pwNotice}</p>}
+            <button type="submit" className="button button-coral" disabled={pwPending} style={{ padding: "9px 14px", fontSize: 13, minHeight: 0 }}>
+              {pwPending ? "Updating..." : "Update password"}
+            </button>
+          </form>
+        )}
+      </div>
+    )}
     {message && <p role="alert" className="profile-status">{message}</p>}
     <div className="profile-footer"><Link className="text-link" to="/account" onClick={close}>Account</Link>{session.user.role === "user" && <Link className="text-link" to="/account/bookings" onClick={close}>My bookings <ArrowUpRight size={16} /></Link>}<button className="auth-signout" disabled={pending} onClick={signOut}><LogOut size={16} />{pending ? "Signing out..." : "Sign out"}</button></div>
   </dialog>, document.body);
