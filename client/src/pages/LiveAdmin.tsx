@@ -809,7 +809,7 @@ function Bookings() {
         </div>
       </div>
 
-      <div className={selected ? "live-columns" : undefined}>
+      <div>
         <div>
           <div className="live-section-head">
             <div>
@@ -1029,7 +1029,14 @@ function Bookings() {
         </div>
 
         {selected && (
-          <aside className="live-panel live-detail-panel" aria-label="Booking details">
+          <div
+            className="live-modal-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelected(null);
+            }}
+          >
+          <div className="live-modal-card" role="dialog" aria-modal="true" aria-label="Booking details">
             <div className="live-card-heading">
               <div>
                 <span className="live-code-pill">{selected.booking_code}</span>
@@ -1233,7 +1240,8 @@ function Bookings() {
                 </ul>
               </div>
             )}
-          </aside>
+          </div>
+          </div>
         )}
       </div>
 
@@ -1450,6 +1458,7 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1476,6 +1485,15 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
     setEditing(null);
     setDraft({ status: "active", pricing_mode: "flat_session" });
     setImageFile(null);
+    setShowForm(false);
+  }
+
+  function openCreate() {
+    setEditing(null);
+    setDraft({ status: "active", pricing_mode: "flat_session" });
+    setImageFile(null);
+    setError("");
+    setShowForm(true);
   }
 
   async function edit(id: number) {
@@ -1490,6 +1508,7 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
           [...fields[kind], "image_url"].map((key) => [key, item[key] == null ? "" : String(item[key])]),
         ),
       );
+      setShowForm(true);
     } catch (e) {
       setError(message(e));
     }
@@ -1575,190 +1594,212 @@ function Catalog({ kind }: { kind: "rooms" | "instruments" }) {
     <>
       {view}
       <Feedback error={error} notice={notice} />
-      <div className="live-columns">
-        <div>
-          <div className="live-section-head">
-            <div>
-              <h2>{kind === "rooms" ? "Rooms" : "Instruments"}</h2>
-              <p>
-                Manage your {kind === "rooms" ? "rehearsal spaces and rates" : "equipment inventory and stock"}.
-              </p>
-            </div>
-            {items && <span className="live-count-pill">{items.length} total</span>}
+      <div>
+        <div className="live-section-head">
+          <div>
+            <h2>{kind === "rooms" ? "Rooms" : "Instruments"}</h2>
+            <p>
+              Manage your {kind === "rooms" ? "rehearsal spaces and rates" : "equipment inventory and stock"}.
+            </p>
           </div>
+          <div className="live-table-actions">
+            {items && <span className="live-count-pill">{items.length} total</span>}
+            <button type="button" className="live-primary" onClick={openCreate}>
+              <Plus size={15} aria-hidden="true" />
+              Add {kind === "rooms" ? "room" : "instrument"}
+            </button>
+          </div>
+        </div>
 
-          {items === null && !error && (
-            <div className="live-card">
-              <p className="live-muted">Loading...</p>
-            </div>
-          )}
-          {items?.length === 0 && <p className="live-empty">No {kind} found.</p>}
+        {items === null && !error && (
+          <div className="live-card">
+            <p className="live-muted">Loading...</p>
+          </div>
+        )}
+        {items?.length === 0 && <p className="live-empty">No {kind} found.</p>}
 
-          <div className="live-list">
-            {items?.map((item) => (
-              <article
-                className={`live-card${editing === item.id ? " is-selected" : ""}`}
-                key={item.id}
-              >
-                <div className="live-card-heading">
-                  <div className="live-item-lead">
-                    {item.image_url ? (
-                      <img className="live-item-thumb" src={String(item.image_url)} alt="" loading="lazy" />
-                    ) : (
-                      <span className="live-item-placeholder" aria-hidden="true">
-                        {kind === "rooms" ? <DoorOpen size={20} /> : <Music2 size={20} />}
-                      </span>
-                    )}
-                    <div>
-                      <h3>{item.name}</h3>
-                      <span className="live-muted">
-                        {kind === "rooms"
-                          ? [
-                              item.dimensions ? String(item.dimensions) : "Dimensions not set",
-                              item.capacity ? `Up to ${String(item.capacity)} people` : "",
-                              item.pricing_mode === "hourly" ? "Hourly" : "Session rate",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")
-                          : [
-                              item.category ? String(item.category) : "Equipment",
-                              `Available: ${Math.max(0, Number(item.total_quantity ?? 0) - Number(item.maintenance_quantity ?? 0))}/${String(item.total_quantity ?? 0)}`,
-                              Number(item.maintenance_quantity ?? 0) > 0
-                                ? `${String(item.maintenance_quantity)} in maintenance`
-                                : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="live-heading-right">
-                    <strong className="live-price">
+        <div className="live-list">
+          {items?.map((item) => (
+            <article
+              className={`live-card${editing === item.id && showForm ? " is-selected" : ""}`}
+              key={item.id}
+            >
+              <div className="live-card-heading">
+                <div className="live-item-lead">
+                  {item.image_url ? (
+                    <img className="live-item-thumb" src={String(item.image_url)} alt="" loading="lazy" />
+                  ) : (
+                    <span className="live-item-placeholder" aria-hidden="true">
+                      {kind === "rooms" ? <DoorOpen size={20} /> : <Music2 size={20} />}
+                    </span>
+                  )}
+                  <div>
+                    <h3>{item.name}</h3>
+                    <span className="live-muted">
                       {kind === "rooms"
-                        ? `${money(item.day_price)} / ${money(item.night_weekend_price)}`
-                        : money(item.price)}
-                    </strong>
-                    <span className={"live-status " + String(item.status)}>
-                      {String(item.status)}
+                        ? [
+                            item.dimensions ? String(item.dimensions) : "Dimensions not set",
+                            item.capacity ? `Up to ${String(item.capacity)} people` : "",
+                            item.pricing_mode === "hourly" ? "Hourly" : "Session rate",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                        : [
+                            item.category ? String(item.category) : "Equipment",
+                            `Available: ${Math.max(0, Number(item.total_quantity ?? 0) - Number(item.maintenance_quantity ?? 0))}/${String(item.total_quantity ?? 0)}`,
+                            Number(item.maintenance_quantity ?? 0) > 0
+                              ? `${String(item.maintenance_quantity)} in maintenance`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                     </span>
                   </div>
                 </div>
-                <div className="live-card-actions">
+                <div className="live-heading-right">
+                  <strong className="live-price">
+                    {kind === "rooms"
+                      ? `${money(item.day_price)} / ${money(item.night_weekend_price)}`
+                      : money(item.price)}
+                  </strong>
+                  <span className={"live-status " + String(item.status)}>
+                    {String(item.status)}
+                  </span>
+                </div>
+              </div>
+              <div className="live-card-actions">
+                <button
+                  type="button"
+                  className="live-secondary"
+                  onClick={() => void edit(item.id)}
+                >
+                  Edit
+                </button>
+                {kind === "instruments" && (
                   <button
                     type="button"
                     className="live-secondary"
-                    onClick={() => void edit(item.id)}
+                    onClick={() => void adjust(item)}
                   >
-                    {editing === item.id ? "Editing" : "Edit"}
+                    Adjust stock
                   </button>
-                  {kind === "instruments" && (
-                    <button
-                      type="button"
-                      className="live-secondary"
-                      onClick={() => void adjust(item)}
-                    >
-                      Adjust stock
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="live-link danger"
-                    disabled={busy}
-                    onClick={() => void remove(item)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-          <PaginationBar
-            pagination={pagination}
-            busy={busy}
-            onPage={(nextPage) => setPage(nextPage)}
-          />
+                )}
+                <button
+                  type="button"
+                  className="live-link danger"
+                  disabled={busy}
+                  onClick={() => void remove(item)}
+                >
+                  Delete
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
+        <PaginationBar
+          pagination={pagination}
+          busy={busy}
+          onPage={(nextPage) => setPage(nextPage)}
+        />
+      </div>
 
-        <aside className="live-panel">
-          <div className="live-card-heading">
-            <h2>
-              {editing === null ? "Add" : "Edit"}{" "}
-              {kind === "rooms" ? "room" : "instrument"}
-            </h2>
-            {editing !== null && (
+      {showForm && (
+        <div
+          className="live-modal-backdrop"
+          onClick={() => !busy && resetForm()}
+        >
+          <div
+            className="live-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${editing === null ? "Add" : "Edit"} ${kind === "rooms" ? "room" : "instrument"}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="live-card-heading" style={{ marginBottom: 14 }}>
+              <h2>
+                {editing === null ? "Add" : "Edit"}{" "}
+                {kind === "rooms" ? "room" : "instrument"}
+              </h2>
               <button
                 type="button"
-                className="live-link"
+                className="live-secondary"
+                aria-label="Close modal"
+                disabled={busy}
                 onClick={resetForm}
               >
-                Cancel
+                <X size={16} aria-hidden="true" />
               </button>
-            )}
+            </div>
+            <form className="live-form live-form-grid" onSubmit={save}>
+              {fields[kind].map((key) => {
+                const isFull =
+                  key === "name" ||
+                  key === "description" ||
+                  key === "included_equipment" ||
+                  (kind === "instruments" && key === "category");
+                return (
+                  <label key={key} className={isFull ? "is-full" : undefined}>
+                    {labels[key]}
+                    {key === "status" || key === "pricing_mode" ? (
+                      <select
+                        value={draft[key] || (key === "status" ? "active" : "flat_session")}
+                        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                      >
+                        {(key === "pricing_mode"
+                          ? ["flat_session", "hourly"]
+                          : kind === "rooms"
+                            ? ["active", "maintenance", "inactive"]
+                            : ["active", "inactive"]
+                        ).map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    ) : key === "description" || key === "included_equipment" ? (
+                      <textarea
+                        value={draft[key] || ""}
+                        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                      />
+                    ) : (
+                      <input
+                        required={key === "name"}
+                        type={numeric.has(key) ? "number" : "text"}
+                        min={numeric.has(key) ? "0" : undefined}
+                        step={
+                          numeric.has(key)
+                            ? key.includes("price") || key === "hourly_rate"
+                              ? "0.01"
+                              : "1"
+                            : undefined
+                        }
+                        value={draft[key] || ""}
+                        onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                      />
+                    )}
+                  </label>
+                );
+              })}
+              <label className="is-full">
+                Image (JPG/PNG/WEBP, max 5MB)
+                <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(e) => setImageFile(e.target.files?.[0] || null)} />
+              </label>
+              {imageFile ? (
+                <p className="live-muted is-full">Selected: {imageFile.name}</p>
+              ) : editing !== null && draft.image_url ? (
+                <p className="live-muted is-full">Current image will be kept unless you upload a new one.</p>
+              ) : null}
+              <InlineFeedback error={error} />
+              <div className="live-card-actions is-full" style={{ justifyContent: "flex-end", marginTop: 4, paddingTop: 12 }}>
+                <button type="button" className="live-secondary" disabled={busy} onClick={resetForm}>
+                  Cancel
+                </button>
+                <button className="live-primary" disabled={busy}>
+                  {busy ? "Saving..." : editing === null ? "Create" : "Save changes"}
+                </button>
+              </div>
+            </form>
           </div>
-          <form className="live-form live-form-grid" onSubmit={save}>
-            {fields[kind].map((key) => {
-              const isFull =
-                key === "name" ||
-                key === "description" ||
-                key === "included_equipment" ||
-                (kind === "instruments" && key === "category");
-              return (
-                <label key={key} className={isFull ? "is-full" : undefined}>
-                  {labels[key]}
-                  {key === "status" || key === "pricing_mode" ? (
-                    <select
-                      value={draft[key] || (key === "status" ? "active" : "flat_session")}
-                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                    >
-                      {(key === "pricing_mode"
-                        ? ["flat_session", "hourly"]
-                        : kind === "rooms"
-                          ? ["active", "maintenance", "inactive"]
-                          : ["active", "inactive"]
-                      ).map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                    </select>
-                  ) : key === "description" || key === "included_equipment" ? (
-                    <textarea
-                      value={draft[key] || ""}
-                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                    />
-                  ) : (
-                    <input
-                      required={key === "name"}
-                      type={numeric.has(key) ? "number" : "text"}
-                      min={numeric.has(key) ? "0" : undefined}
-                      step={
-                        numeric.has(key)
-                          ? key.includes("price") || key === "hourly_rate"
-                            ? "0.01"
-                            : "1"
-                          : undefined
-                      }
-                      value={draft[key] || ""}
-                      onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-                    />
-                  )}
-                </label>
-              );
-            })}
-            <label className="is-full">
-              Image (JPG/PNG/WEBP, max 5MB)
-              <input type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" onChange={(e) => setImageFile(e.target.files?.[0] || null)} />
-            </label>
-            {imageFile ? (
-              <p className="live-muted is-full">Selected: {imageFile.name}</p>
-            ) : editing !== null && draft.image_url ? (
-              <p className="live-muted is-full">Current image will be kept unless you upload a new one.</p>
-            ) : null}
-            <InlineFeedback error={error} />
-            <button className="live-primary is-full" disabled={busy}>
-              {busy ? "Saving..." : editing === null ? "Create" : "Save changes"}
-            </button>
-          </form>
-        </aside>
-      </div>
+        </div>
+      )}
     </>
   );
 }
@@ -1774,6 +1815,7 @@ function SettingsPanel() {
     description: "",
     is_public: true,
   });
+  const [showCustomForm, setShowCustomForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1835,6 +1877,7 @@ function SettingsPanel() {
         description: "",
         is_public: true,
       });
+      setShowCustomForm(false);
       setNotice("Setting saved.");
     } catch (err) {
       setError(message(err));
@@ -1872,53 +1915,53 @@ function SettingsPanel() {
     <>
       {view}
       <Feedback error={error} notice={notice} />
-      <div className="live-columns">
-        <div>
-          <div className="live-section-head">
-            <div>
-              <h2>Booking settings</h2>
-              <p>Control customer access and session duration rules.</p>
-            </div>
-            <span className="live-count-pill">
-              <SlidersHorizontal size={13} aria-hidden="true" />
-              Core rules
-            </span>
+      <div>
+        <div className="live-section-head">
+          <div>
+            <h2>Booking settings</h2>
+            <p>Control customer access and session duration rules.</p>
           </div>
+          <span className="live-count-pill">
+            <SlidersHorizontal size={13} aria-hidden="true" />
+            Core rules
+          </span>
+        </div>
 
-          {!settings && !error && (
-            <div className="live-card">
-              <p className="live-muted">Loading settings…</p>
-            </div>
-          )}
+        {!settings && !error && (
+          <div className="live-card">
+            <p className="live-muted">Loading settings…</p>
+          </div>
+        )}
 
-          {settings && (
-            <form className="live-card live-form" onSubmit={save}>
-              <label className="live-check-card">
-                <input
-                  type="checkbox"
-                  checked={settings.is_user_panel_visible}
-                  onChange={(e) =>
-                    setSettings({ ...settings, is_user_panel_visible: e.target.checked })
-                  }
-                />
-                <span>
-                  <strong>Enable customer bookings</strong>
-                  <small>Allow signed-in users to browse availability and create new bookings.</small>
-                </span>
-              </label>
-              <label className="live-check-card">
-                <input
-                  type="checkbox"
-                  checked={settings.is_fixed_hours}
-                  onChange={(e) =>
-                    setSettings({ ...settings, is_fixed_hours: e.target.checked })
-                  }
-                />
-                <span>
-                  <strong>Require a fixed duration</strong>
-                  <small>Use fixed session blocks instead of flexible hourly booking.</small>
-                </span>
-              </label>
+        {settings && (
+          <form className="live-card live-form" onSubmit={save}>
+            <label className="live-check-card">
+              <input
+                type="checkbox"
+                checked={settings.is_user_panel_visible}
+                onChange={(e) =>
+                  setSettings({ ...settings, is_user_panel_visible: e.target.checked })
+                }
+              />
+              <span>
+                <strong>Enable customer bookings</strong>
+                <small>Allow signed-in users to browse availability and create new bookings.</small>
+              </span>
+            </label>
+            <label className="live-check-card">
+              <input
+                type="checkbox"
+                checked={settings.is_fixed_hours}
+                onChange={(e) =>
+                  setSettings({ ...settings, is_fixed_hours: e.target.checked })
+                }
+              />
+              <span>
+                <strong>Require a fixed duration</strong>
+                <small>Use fixed session blocks instead of flexible hourly booking.</small>
+              </span>
+            </label>
+            <div className="live-form-grid-2">
               <label>
                 Fixed duration in hours
                 <input
@@ -1953,149 +1996,207 @@ function SettingsPanel() {
                   <option value="UTC" />
                 </datalist>
               </label>
-              <div className="live-form-grid-2">
-                <label>
-                  Opening hour (0–23)
-                  <input
-                    type="number"
-                    min="0"
-                    max="23"
-                    required
-                    value={settings.opening_hour ?? 10}
-                    onChange={(e) =>
-                      setSettings({ ...settings, opening_hour: Number(e.target.value) })
-                    }
-                  />
-                </label>
-                <label>
-                  Closing hour (1–24)
-                  <input
-                    type="number"
-                    min="1"
-                    max="24"
-                    required
-                    value={settings.closing_hour ?? 23}
-                    onChange={(e) =>
-                      setSettings({ ...settings, closing_hour: Number(e.target.value) })
-                    }
-                  />
-                </label>
-              </div>
+              <label>
+                Opening hour (0–23)
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  required
+                  value={settings.opening_hour ?? 10}
+                  onChange={(e) =>
+                    setSettings({ ...settings, opening_hour: Number(e.target.value) })
+                  }
+                />
+              </label>
+              <label>
+                Closing hour (1–24)
+                <input
+                  type="number"
+                  min="1"
+                  max="24"
+                  required
+                  value={settings.closing_hour ?? 23}
+                  onChange={(e) =>
+                    setSettings({ ...settings, closing_hour: Number(e.target.value) })
+                  }
+                />
+              </label>
+            </div>
+            <div>
               <button className="live-primary" disabled={busy}>
                 {busy ? "Saving…" : "Save settings"}
               </button>
-            </form>
-          )}
-
-          <div className="live-section-head" style={{ marginTop: 28 }}>
-            <div>
-              <h2>Custom settings</h2>
-              <p>Additional configuration keys stored for the studio.</p>
             </div>
-            <span className="live-count-pill">{customItems.length} keys</span>
+          </form>
+        )}
+
+        <div className="live-section-head" style={{ marginTop: 28 }}>
+          <div>
+            <h2>Custom settings</h2>
+            <p>Additional configuration keys stored for the studio.</p>
           </div>
-
-          {customItems.length === 0 ? (
-            <p className="live-empty">No custom settings configured.</p>
-          ) : (
-            <div className="live-list">
-              {customItems.map((i) => (
-                <article className="live-card" key={i.setting_key}>
-                  <div className="live-card-heading">
-                    <div>
-                      <h3>{i.setting_key}</h3>
-                      {i.description && <p className="live-muted">{i.description}</p>}
-                    </div>
-                    <span className="live-status">{i.is_public ? "Public" : "Private"}</span>
-                  </div>
-                  <pre className="live-code-block">{JSON.stringify(i.value)}</pre>
-                  <div className="live-card-actions">
-                    <button
-                      type="button"
-                      className="live-secondary"
-                      onClick={() =>
-                        setDraft({
-                          setting_key: i.setting_key,
-                          value:
-                            i.value_type === "json" ? JSON.stringify(i.value) : String(i.value),
-                          value_type: i.value_type,
-                          description: i.description || "",
-                          is_public: Boolean(i.is_public),
-                        })
-                      }
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="live-link danger"
-                      disabled={busy}
-                      onClick={() => void remove(i.setting_key)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+          <div className="live-table-actions">
+            <span className="live-count-pill">{customItems.length} keys</span>
+            <button
+              type="button"
+              className="live-primary"
+              onClick={() => {
+                setError("");
+                setDraft({
+                  setting_key: "",
+                  value: "",
+                  value_type: "string",
+                  description: "",
+                  is_public: true,
+                });
+                setShowCustomForm(true);
+              }}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Add custom setting
+            </button>
+          </div>
         </div>
 
-        <aside className="live-panel">
-          <h2>Custom setting</h2>
-          <p className="live-muted">Create or update a setting by key.</p>
-          <form className="live-form" onSubmit={saveCustom}>
-            <label>
-              Key
-              <input
-                required
-                pattern="[a-z][a-z0-9_]{1,99}"
-                placeholder="e.g. studio_notice"
-                value={draft.setting_key}
-                onChange={(e) => setDraft({ ...draft, setting_key: e.target.value })}
-              />
-            </label>
-            <label>
-              Type
-              <select
-                value={draft.value_type}
-                onChange={(e) => setDraft({ ...draft, value_type: e.target.value })}
-              >
-                {["string", "number", "boolean", "json"].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Value
-              <textarea
-                required
-                value={draft.value}
-                onChange={(e) => setDraft({ ...draft, value: e.target.value })}
-              />
-            </label>
-            <label>
-              Description
-              <input
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              />
-            </label>
-            <label className="live-check">
-              <input
-                type="checkbox"
-                checked={draft.is_public}
-                onChange={(e) => setDraft({ ...draft, is_public: e.target.checked })}
-              />
-              Public
-            </label>
-            <InlineFeedback error={error} />
-            <button className="live-primary" disabled={busy}>
-              {busy ? "Saving…" : "Save setting"}
-            </button>
-          </form>
-        </aside>
+        {customItems.length === 0 ? (
+          <p className="live-empty">No custom settings configured.</p>
+        ) : (
+          <div className="live-list">
+            {customItems.map((i) => (
+              <article className="live-card" key={i.setting_key}>
+                <div className="live-card-heading">
+                  <div>
+                    <h3>{i.setting_key}</h3>
+                    {i.description && <p className="live-muted">{i.description}</p>}
+                  </div>
+                  <span className="live-status">{i.is_public ? "Public" : "Private"}</span>
+                </div>
+                <pre className="live-code-block">{JSON.stringify(i.value)}</pre>
+                <div className="live-card-actions">
+                  <button
+                    type="button"
+                    className="live-secondary"
+                    onClick={() => {
+                      setError("");
+                      setDraft({
+                        setting_key: i.setting_key,
+                        value:
+                          i.value_type === "json" ? JSON.stringify(i.value) : String(i.value),
+                        value_type: i.value_type,
+                        description: i.description || "",
+                        is_public: Boolean(i.is_public),
+                      });
+                      setShowCustomForm(true);
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="live-link danger"
+                    disabled={busy}
+                    onClick={() => void remove(i.setting_key)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
+
+      {showCustomForm && (
+        <div
+          className="live-modal-backdrop"
+          onClick={() => !busy && setShowCustomForm(false)}
+        >
+          <div
+            className="live-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Custom setting"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="live-card-heading" style={{ marginBottom: 8 }}>
+              <div>
+                <h2>Custom setting</h2>
+                <p className="live-muted" style={{ margin: 0 }}>Create or update a setting by key.</p>
+              </div>
+              <button
+                type="button"
+                className="live-secondary"
+                aria-label="Close modal"
+                disabled={busy}
+                onClick={() => setShowCustomForm(false)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <form className="live-form" onSubmit={saveCustom}>
+              <label>
+                Key
+                <input
+                  required
+                  pattern="[a-z][a-z0-9_]{1,99}"
+                  placeholder="e.g. studio_notice"
+                  value={draft.setting_key}
+                  onChange={(e) => setDraft({ ...draft, setting_key: e.target.value })}
+                />
+              </label>
+              <label>
+                Type
+                <select
+                  value={draft.value_type}
+                  onChange={(e) => setDraft({ ...draft, value_type: e.target.value })}
+                >
+                  {["string", "number", "boolean", "json"].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Value
+                <textarea
+                  required
+                  value={draft.value}
+                  onChange={(e) => setDraft({ ...draft, value: e.target.value })}
+                />
+              </label>
+              <label>
+                Description
+                <input
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                />
+              </label>
+              <label className="live-check">
+                <input
+                  type="checkbox"
+                  checked={draft.is_public}
+                  onChange={(e) => setDraft({ ...draft, is_public: e.target.checked })}
+                />
+                Public
+              </label>
+              <InlineFeedback error={error} />
+              <div className="live-card-actions" style={{ justifyContent: "flex-end", marginTop: 4, paddingTop: 12 }}>
+                <button
+                  type="button"
+                  className="live-secondary"
+                  disabled={busy}
+                  onClick={() => setShowCustomForm(false)}
+                >
+                  Cancel
+                </button>
+                <button className="live-primary" disabled={busy}>
+                  {busy ? "Saving…" : "Save setting"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -2116,6 +2217,7 @@ function ClosuresPanel() {
     end_time: "",
     reason: "",
   });
+  const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2166,6 +2268,7 @@ function ClosuresPanel() {
       }
       await closuresApi.create(payload);
       setDraft({ room_id: "", start_date: "", end_date: "", start_time: "", end_time: "", reason: "" });
+      setShowForm(false);
       setNotice("Closure created.");
       setPage(1);
       await load(1);
@@ -2196,168 +2299,214 @@ function ClosuresPanel() {
     <>
       {view}
       <Feedback error={error} notice={notice} />
-      <div className="live-columns">
-        <div>
-          <div className="live-section-head">
-            <div>
-              <h2>Room blackouts &amp; closures</h2>
-              <p>Block specific dates or hours for a room or the entire studio without changing room status.</p>
-            </div>
-            <div className="live-table-actions">
-              <span className="live-count-pill">{pagination?.total ?? (items?.length || 0)} closures</span>
-              <select
-                aria-label="Filter scope"
-                className="live-table-select"
-                value={scopeFilter}
-                onChange={(e) => { setPage(1); setScopeFilter(e.target.value as "" | "studio" | "room"); }}
-              >
-                <option value="">All scopes</option>
-                <option value="studio">Studio-wide</option>
-                <option value="room">Specific room</option>
-              </select>
-              <label className="live-check" style={{ margin: 0, fontSize: 13 }}>
-                <input
-                  type="checkbox"
-                  checked={upcomingOnly}
-                  onChange={(e) => { setPage(1); setUpcomingOnly(e.target.checked); }}
-                />
-                Upcoming only
-              </label>
-            </div>
+      <div>
+        <div className="live-section-head">
+          <div>
+            <h2>Room blackouts &amp; closures</h2>
+            <p>Block specific dates or hours for a room or the entire studio without changing room status.</p>
           </div>
-
-          {items === null && !error && (
-            <div className="live-card"><p className="live-muted">Loading closures…</p></div>
-          )}
-          {items && items.length === 0 && (
-            <p className="live-empty">No closures found for this filter.</p>
-          )}
-          {items && items.length > 0 && (
-            <div className="live-card live-table-card">
-              <div className="live-table-wrap">
-                <table className="live-table">
-                  <thead>
-                    <tr>
-                      <th>Scope</th>
-                      <th>Dates</th>
-                      <th>Hours</th>
-                      <th>Reason</th>
-                      <th className="live-table-action">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {items.map((c) => (
-                      <tr key={c.id}>
-                        <td>
-                          <span className="live-code-pill">
-                            {c.room_id ? c.room_name || `Room #${c.room_id}` : "Studio-wide"}
-                          </span>
-                        </td>
-                        <td>
-                          <strong>{String(c.start_date).slice(0, 10)}</strong>
-                          {c.end_date && String(c.end_date).slice(0, 10) !== String(c.start_date).slice(0, 10) && (
-                            <small className="live-table-sub">to {String(c.end_date).slice(0, 10)}</small>
-                          )}
-                        </td>
-                        <td>
-                          {c.start_time && c.end_time
-                            ? `${hhmm(c.start_time)} – ${hhmm(c.end_time)}`
-                            : "Full day"}
-                        </td>
-                        <td>{c.reason}</td>
-                        <td className="live-table-action">
-                          <button
-                            type="button"
-                            className="live-secondary live-danger-btn live-table-btn"
-                            disabled={busy}
-                            onClick={() => void removeClosure(c)}
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-          <PaginationBar pagination={pagination} busy={busy} onPage={(p) => setPage(p)} />
+          <div className="live-table-actions">
+            <span className="live-count-pill">{pagination?.total ?? (items?.length || 0)} closures</span>
+            <select
+              aria-label="Filter scope"
+              className="live-table-select"
+              value={scopeFilter}
+              onChange={(e) => { setPage(1); setScopeFilter(e.target.value as "" | "studio" | "room"); }}
+            >
+              <option value="">All scopes</option>
+              <option value="studio">Studio-wide</option>
+              <option value="room">Specific room</option>
+            </select>
+            <label className="live-check" style={{ margin: 0, fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={upcomingOnly}
+                onChange={(e) => { setPage(1); setUpcomingOnly(e.target.checked); }}
+              />
+              Upcoming only
+            </label>
+            <button
+              type="button"
+              className="live-primary"
+              onClick={() => {
+                setError("");
+                setDraft({ room_id: "", start_date: "", end_date: "", start_time: "", end_time: "", reason: "" });
+                setShowForm(true);
+              }}
+            >
+              <Plus size={15} aria-hidden="true" />
+              Add closure
+            </button>
+          </div>
         </div>
 
-        <aside className="live-panel">
-          <h2>Add closure</h2>
-          <p className="live-muted" style={{ marginBottom: 12 }}>
-            Overlapping pending or confirmed bookings will block creation until cancelled or rescheduled.
-          </p>
-          <form className="live-form" onSubmit={createClosure}>
-            <label>
-              Scope / Room
-              <select
-                value={draft.room_id}
-                onChange={(e) => setDraft({ ...draft, room_id: e.target.value })}
-              >
-                <option value="">Studio-wide (all rooms)</option>
-                {rooms.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
-            </label>
-            <div className="live-form-grid-2">
-              <label>
-                Start date
-                <input
-                  type="date"
-                  required
-                  value={draft.start_date}
-                  onChange={(e) => setDraft({ ...draft, start_date: e.target.value })}
-                />
-              </label>
-              <label>
-                End date (optional)
-                <input
-                  type="date"
-                  value={draft.end_date}
-                  onChange={(e) => setDraft({ ...draft, end_date: e.target.value })}
-                />
-              </label>
-              <label>
-                Start time (optional)
-                <input
-                  type="text"
-                  placeholder="10:00"
-                  value={draft.start_time}
-                  onChange={(e) => setDraft({ ...draft, start_time: e.target.value })}
-                />
-              </label>
-              <label>
-                End time (optional)
-                <input
-                  type="text"
-                  placeholder="16:00"
-                  value={draft.end_time}
-                  onChange={(e) => setDraft({ ...draft, end_time: e.target.value })}
-                />
-              </label>
+        {items === null && !error && (
+          <div className="live-card"><p className="live-muted">Loading closures…</p></div>
+        )}
+        {items && items.length === 0 && (
+          <p className="live-empty">No closures found for this filter.</p>
+        )}
+        {items && items.length > 0 && (
+          <div className="live-card live-table-card">
+            <div className="live-table-wrap">
+              <table className="live-table">
+                <thead>
+                  <tr>
+                    <th>Scope</th>
+                    <th>Dates</th>
+                    <th>Hours</th>
+                    <th>Reason</th>
+                    <th className="live-table-action">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <span className="live-code-pill">
+                          {c.room_id ? c.room_name || `Room #${c.room_id}` : "Studio-wide"}
+                        </span>
+                      </td>
+                      <td>
+                        <strong>{String(c.start_date).slice(0, 10)}</strong>
+                        {c.end_date && String(c.end_date).slice(0, 10) !== String(c.start_date).slice(0, 10) && (
+                          <small className="live-table-sub">to {String(c.end_date).slice(0, 10)}</small>
+                        )}
+                      </td>
+                      <td>
+                        {c.start_time && c.end_time
+                          ? `${hhmm(c.start_time)} – ${hhmm(c.end_time)}`
+                          : "Full day"}
+                      </td>
+                      <td>{c.reason}</td>
+                      <td className="live-table-action">
+                        <button
+                          type="button"
+                          className="live-secondary live-danger-btn live-table-btn"
+                          disabled={busy}
+                          onClick={() => void removeClosure(c)}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <label>
-              Reason
-              <input
-                type="text"
-                required
-                maxLength={255}
-                placeholder="e.g. Christmas Studio Holiday"
-                value={draft.reason}
-                onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
-              />
-            </label>
-            <InlineFeedback error={error} />
-            <button type="submit" className="live-primary" disabled={busy}>
-              {busy ? "Saving…" : "Create closure"}
-            </button>
-          </form>
-        </aside>
+          </div>
+        )}
+        <PaginationBar pagination={pagination} busy={busy} onPage={(p) => setPage(p)} />
       </div>
+
+      {showForm && (
+        <div
+          className="live-modal-backdrop"
+          onClick={() => !busy && setShowForm(false)}
+        >
+          <div
+            className="live-modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add closure"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="live-card-heading" style={{ marginBottom: 10 }}>
+              <div>
+                <h2>Add closure</h2>
+                <p className="live-muted" style={{ margin: 0 }}>
+                  Overlapping pending or confirmed bookings will block creation until cancelled or rescheduled.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="live-secondary"
+                aria-label="Close modal"
+                disabled={busy}
+                onClick={() => setShowForm(false)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <form className="live-form" onSubmit={createClosure}>
+              <label>
+                Scope / Room
+                <select
+                  value={draft.room_id}
+                  onChange={(e) => setDraft({ ...draft, room_id: e.target.value })}
+                >
+                  <option value="">Studio-wide (all rooms)</option>
+                  {rooms.map((r) => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="live-form-grid-2">
+                <label>
+                  Start date
+                  <input
+                    type="date"
+                    required
+                    value={draft.start_date}
+                    onChange={(e) => setDraft({ ...draft, start_date: e.target.value })}
+                  />
+                </label>
+                <label>
+                  End date (optional)
+                  <input
+                    type="date"
+                    value={draft.end_date}
+                    onChange={(e) => setDraft({ ...draft, end_date: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Start time (optional)
+                  <input
+                    type="text"
+                    placeholder="10:00"
+                    value={draft.start_time}
+                    onChange={(e) => setDraft({ ...draft, start_time: e.target.value })}
+                  />
+                </label>
+                <label>
+                  End time (optional)
+                  <input
+                    type="text"
+                    placeholder="16:00"
+                    value={draft.end_time}
+                    onChange={(e) => setDraft({ ...draft, end_time: e.target.value })}
+                  />
+                </label>
+              </div>
+              <label>
+                Reason
+                <input
+                  type="text"
+                  required
+                  maxLength={255}
+                  placeholder="e.g. Christmas Studio Holiday"
+                  value={draft.reason}
+                  onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+                />
+              </label>
+              <InlineFeedback error={error} />
+              <div className="live-card-actions" style={{ justifyContent: "flex-end", marginTop: 4, paddingTop: 12 }}>
+                <button
+                  type="button"
+                  className="live-secondary"
+                  disabled={busy}
+                  onClick={() => setShowForm(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="live-primary" disabled={busy}>
+                  {busy ? "Saving…" : "Create closure"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 }

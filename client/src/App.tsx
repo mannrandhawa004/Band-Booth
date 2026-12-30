@@ -51,6 +51,35 @@ function ScrollToTop() {
   return null;
 }
 
+function DeferredFooter({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || visible) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "500px 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+  return (
+    <div ref={ref} style={{ minHeight: visible ? undefined : 240 }}>
+      {visible ? <Suspense fallback={null}>{children}</Suspense> : null}
+    </div>
+  );
+}
+
 function AppShell() {
   const location = useLocation();
   const [loading, setLoading] = useState(true);
@@ -195,20 +224,22 @@ function AppShell() {
           {!standalone && <Contact onBook={() => openBooking()} />}
         </main>
         {!standalone && (
-          <FuzzyCritterFooter
-            wordmark={footerDefaults.wordmark}
-            name={footerDefaults.name}
-            tagline={footerDefaults.tagline}
-            dropLabel={footerDefaults.dropLabel}
-            critters={footerCritters}
-            gravity={footerDefaults.gravity}
-            bounce={footerDefaults.bounce}
-            wind={footerDefaults.wind}
-            density={footerDefaults.density}
-            sound={footerDefaults.sound}
-            curve={footerDefaults.curve}
-            idleHops={footerDefaults.idleHops}
-          />
+          <DeferredFooter>
+            <FuzzyCritterFooter
+              wordmark={footerDefaults.wordmark}
+              name={footerDefaults.name}
+              tagline={footerDefaults.tagline}
+              dropLabel={footerDefaults.dropLabel}
+              critters={footerCritters}
+              gravity={footerDefaults.gravity}
+              bounce={footerDefaults.bounce}
+              wind={footerDefaults.wind}
+              density={footerDefaults.density}
+              sound={footerDefaults.sound}
+              curve={footerDefaults.curve}
+              idleHops={footerDefaults.idleHops}
+            />
+          </DeferredFooter>
         )}
       </div>
 
@@ -226,11 +257,15 @@ function AppShell() {
           </div>
         )}
       </div>
-      <PhotoViewer
-        index={activePhoto}
-        onChange={setActivePhoto}
-        onClose={() => setActivePhoto(null)}
-      />
+      {activePhoto !== null && (
+        <Suspense fallback={null}>
+          <PhotoViewer
+            index={activePhoto}
+            onChange={setActivePhoto}
+            onClose={() => setActivePhoto(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
