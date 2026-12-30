@@ -2,7 +2,7 @@ import axios from "axios";
 import { authApi } from "../api/auth";
 import { useSyncExternalStore } from "react";
 
-export type AuthMode = "signin" | "signup";
+export type AuthMode = "signin" | "signup" | "reset";
 type BackendRole = "user" | "admin";
 
 type BackendUser = {
@@ -122,6 +122,22 @@ export async function verifySignupOtp(email: string, otp: string) {
 
 export async function createSignupPassword(email: string, password: string, confirmPassword: string) {
   return post(() => authApi.createPassword<ApiResponse>(email.trim(), password, confirmPassword));
+}
+
+export async function sendResetOtp(email: string) {
+  return post(() => authApi.sendResetOtp<ApiResponse>(email.trim()));
+}
+
+export async function verifyResetOtp(email: string, otp: string) {
+  return post(() => authApi.verifyResetOtp<ApiResponse>(email.trim(), otp));
+}
+
+export async function resetAccountPassword(email: string, password: string, confirmPassword: string) {
+  return post(() => authApi.resetPassword<ApiResponse>({
+    email: email.trim(),
+    new_password: password,
+    confirm_password: confirmPassword,
+  }));
 }
 
 export async function signInAuth(email: string, password: string) {

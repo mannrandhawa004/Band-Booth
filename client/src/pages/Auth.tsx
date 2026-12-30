@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ArrowLeft,
   ArrowUpRight,
   CircleX,
   Eye,
@@ -20,24 +21,32 @@ import { asset } from "../utils/asset";
 import {
   AuthError,
   createSignupPassword,
+  resetAccountPassword,
+  sendResetOtp,
   sendSignupOtp,
   signInAuth,
+  verifyResetOtp,
   verifySignupOtp,
   type AuthMode,
 } from "../utils/auth";
 
 type Field = "email" | "otp" | "password" | "confirmPassword";
-type SignupStep = "email" | "otp" | "password";
+type Step = "email" | "otp" | "password";
 type FormValues = Record<Field, string>;
 type Notice = { message: string; error?: boolean };
 
 const EMPTY_VALUES: FormValues = { email: "", otp: "", password: "", confirmPassword: "" };
-const MODES: AuthMode[] = ["signin", "signup"];
+const MODES: Array<"signin" | "signup"> = ["signin", "signup"];
 const MODE_LABELS = { signin: "Sign in", signup: "Create account" };
 const SIGNUP_COPY = {
   email: { heading: "Join the booth.", submit: "Send verification code", pending: "Sending code" },
   otp: { heading: "Verify your email.", submit: "Verify code", pending: "Verifying code" },
   password: { heading: "Create your password.", submit: "Create account", pending: "Creating account" },
+};
+const RESET_COPY = {
+  email: { heading: "Reset your password.", submit: "Send reset code", pending: "Sending code" },
+  otp: { heading: "Verify reset code.", submit: "Verify code", pending: "Verifying code" },
+  password: { heading: "Choose a new password.", submit: "Reset password", pending: "Resetting password" },
 };
 const FIELD_DETAILS = {
   email: { label: "Email address", type: "email", inputMode: "email", maxLength: 254, autoComplete: "email", placeholder: "you@band.com", icon: Mail },
@@ -46,16 +55,17 @@ const FIELD_DETAILS = {
   confirmPassword: { label: "Confirm password", type: "password", maxLength: 256, autoComplete: "new-password", placeholder: "Repeat your password", icon: LockKeyhole },
 } as const;
 
-function validate(mode: AuthMode, step: SignupStep, values: FormValues) {
+function validate(mode: AuthMode, step: Step, values: FormValues) {
   const errors: Partial<Record<Field, string>> = {};
-  if ((mode !== "signup" || step === "email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
+  const isMultiStep = mode === "signup" || mode === "reset";
+  if ((!isMultiStep || step === "email") && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
     errors.email = "Enter a valid email address.";
   }
-  if (mode !== "signup" && !values.password) errors.password = "Enter your password.";
-  if (mode === "signup" && step === "otp" && !/^\d{6}$/.test(values.otp)) {
+  if (!isMultiStep && !values.password) errors.password = "Enter your password.";
+  if (isMultiStep && step === "otp" && !/^\d{6}$/.test(values.otp)) {
     errors.otp = "Enter the 6-digit code.";
   }
-  if (mode === "signup" && step === "password") {
+  if (isMultiStep && step === "password") {
     if (values.password.length < 6) errors.password = "Use at least 6 characters.";
     if (!values.confirmPassword) errors.confirmPassword = "Confirm your password.";
     else if (values.confirmPassword !== values.password) errors.confirmPassword = "Passwords do not match.";
@@ -115,7 +125,7 @@ export default function AuthPage() {
   const location = useLocation();
   const returnTo = typeof location.state?.returnTo === "string" && /^\/(book(?:\?|$)|account\/bookings(?:\?|$))/.test(location.state.returnTo) ? location.state.returnTo : null;
   const [mode, setMode] = useState<AuthMode>("signin");
-  const [step, setStep] = useState<SignupStep>("email");
+  const [step, setStep] = useState<Step>("email");
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [visiblePassword, setVisiblePassword] = useState<Field | null>(null);
@@ -123,12 +133,14 @@ export default function AuthPage() {
   const [notice, setNotice] = useState<Notice | null>(() => location.state?.loginRequired ? { message: "Please sign in to continue your booking." } : null);
 
   const isSignup = mode === "signup";
-  const copy = isSignup ? SIGNUP_COPY[step] : {
+  const isReset = mode === "reset";
+  const isMultiStep = isSignup || isReset;
+  const copy = isReset ? RESET_COPY[step] : isSignup ? SIGNUP_COPY[step] : {
     heading: "Welcome back.",
     submit: "Sign in",
     pending: "Signing in",
   };
-  const fields: Field[] = !isSignup ? ["email", "password"]
+  const fields: Field[] = !isMultiStep ? ["email", "password"]
     : step === "password" ? ["password", "confirmPassword"] : [step];
 
   function focusField(field: Field) {
@@ -150,8 +162,10 @@ export default function AuthPage() {
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const index = MODES.indexOf(mode);
-    const destinations: Record<string, AuthMode> = {
+    const activeTab = mode === "signup" ? "signup" : "signin";
+    const index = MODES.indexOf(activeTab);
+    if (index < 0) return;
+    const destinations: Record<string, "signin" | "signup"> = {
       ArrowLeft: MODES[(index + MODES.length - 1) % MODES.length],
       ArrowRight: MODES[(index + 1) % MODES.length],
       Home: MODES[0],
@@ -175,7 +189,9 @@ export default function AuthPage() {
   }
 
   async function sendCode() {
-    const { message } = await sendSignupOtp(values.email);
+    const { message } = isReset
+      ? await sendResetOtp(values.email)
+      : await sendSignupOtp(values.email);
     setValues((previous) => ({ ...previous, otp: "" }));
     setErrors({});
     setStep("otp");
@@ -197,22 +213,31 @@ export default function AuthPage() {
     setPending("submit");
     setNotice(null);
     try {
-      if (!isSignup) {
+      if (mode === "signin") {
         const signedIn = await signInAuth(values.email, values.password);
         resetForm();
         navigate(signedIn.role === "admin" ? "/admin" : returnTo || "/", { replace: true, state: { welcomeName: signedIn.name } });
       } else if (step === "email") {
         await sendCode();
       } else if (step === "otp") {
-        await verifySignupOtp(values.email, values.otp);
+        if (isReset) await verifyResetOtp(values.email, values.otp);
+        else await verifySignupOtp(values.email, values.otp);
         setStep("password");
         focusField("password");
       } else {
-        await createSignupPassword(values.email, values.password, values.confirmPassword);
-        setMode("signin");
-        resetForm();
-        setNotice({ message: "Your account is ready. Sign in with your new password." });
-        focusField("password");
+        if (isReset) {
+          await resetAccountPassword(values.email, values.password, values.confirmPassword);
+          setMode("signin");
+          resetForm();
+          setNotice({ message: "Your password has been reset. Sign in with your new password." });
+          focusField("password");
+        } else {
+          await createSignupPassword(values.email, values.password, values.confirmPassword);
+          setMode("signin");
+          resetForm();
+          setNotice({ message: "Your account is ready. Sign in with your new password." });
+          focusField("password");
+        }
       }
     } catch (error) {
       showError(error);
@@ -244,35 +269,48 @@ export default function AuthPage() {
   return (
     <AuthLayout>
       <div className="auth-card">
-        <div className="auth-tabs" role="tablist" aria-label="Account access">
-          {MODES.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              id={"auth-tab-" + tab}
-              aria-selected={mode === tab}
-              aria-controls="auth-panel"
-              tabIndex={mode === tab ? 0 : -1}
-              aria-disabled={!!pending || undefined}
-              onClick={() => switchMode(tab)}
-              onKeyDown={onTabKeyDown}
-            >
-              {MODE_LABELS[tab]}
-            </button>
-          ))}
-        </div>
+        {isReset ? (
+          <button
+            type="button"
+            className="auth-back-link"
+            disabled={!!pending}
+            onClick={() => switchMode("signin")}
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            Back to sign in
+          </button>
+        ) : (
+          <div className="auth-tabs" role="tablist" aria-label="Account access">
+            {MODES.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                id={"auth-tab-" + tab}
+                aria-selected={mode === tab}
+                aria-controls="auth-panel"
+                tabIndex={mode === tab ? 0 : -1}
+                aria-disabled={!!pending || undefined}
+                onClick={() => switchMode(tab)}
+                onKeyDown={onTabKeyDown}
+              >
+                {MODE_LABELS[tab]}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <div id="auth-panel" role="tabpanel" aria-labelledby={"auth-tab-" + mode} className="auth-panel-body">
+        <div id="auth-panel" role="tabpanel" aria-labelledby={"auth-tab-" + (mode === "signup" ? "signup" : "signin")} className="auth-panel-body">
           <h2>{copy.heading}</h2>
           <p className="auth-lead">
-            {!isSignup && "Sign in with the email you use for The Band Booth."}
+            {mode === "signin" && "Sign in with the email you use for The Band Booth."}
             {isSignup && step === "email" && "We'll email you a verification code to get started."}
-            {isSignup && step === "otp" && <>Enter the 6-digit code sent to <strong>{values.email.trim()}</strong>.</>}
+            {isReset && step === "email" && "Enter your registered email and we'll send you a reset code."}
+            {isMultiStep && step === "otp" && <>Enter the 6-digit code sent to <strong>{values.email.trim()}</strong>.</>}
             {isSignup && step === "password" && "Choose a password with at least 6 characters."}
+            {isReset && step === "password" && "Choose a new password with at least 6 characters."}
           </p>
           {message}
-
 
           <form className="auth-form" onSubmit={handleSubmit} aria-busy={!!pending} noValidate>
             {fields.map((field) => {
@@ -293,7 +331,7 @@ export default function AuthPage() {
                       inputMode={"inputMode" in detail ? detail.inputMode : undefined}
                       value={values[field]}
                       onChange={(event) => update(field, event.target.value)}
-                      autoComplete={isSignup && isPassword ? "new-password" : detail.autoComplete}
+                      autoComplete={isMultiStep && isPassword ? "new-password" : detail.autoComplete}
                       maxLength={detail.maxLength}
                       placeholder={detail.placeholder}
                       required
@@ -325,7 +363,15 @@ export default function AuthPage() {
             </button>
           </form>
 
-          {isSignup && step !== "email" && (
+          {mode === "signin" && (
+            <p className="auth-switch auth-forgot-row">
+              <button type="button" disabled={!!pending} onClick={() => switchMode("reset")}>
+                Forgot your password?
+              </button>
+            </p>
+          )}
+
+          {isMultiStep && step !== "email" && (
             <p className="auth-switch">
               {step === "otp" && (
                 <>

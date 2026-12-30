@@ -129,23 +129,47 @@ export function Gallery({
         </Reveal>
 
         {homeLayout ? (
-          <ArcGallery
-            className="gallery-arc"
-            items={HOME_GALLERY_PHOTOS}
-            onSelect={onPhoto}
-            pinOnScroll
-            curve={0.45}
-            split={0.2}
-            parallax={0.6}
-            ratio={1.6}
-            accent="#231f20"
-            ink="#5d686b"
-            cursor={
-              <span className="arc-cursor">
-                <span>View</span>
-              </span>
-            }
-          />
+          <>
+            <ArcGallery
+              className="gallery-arc"
+              items={HOME_GALLERY_PHOTOS}
+              onSelect={onPhoto}
+              pinOnScroll
+              curve={0.45}
+              split={0.2}
+              parallax={0.6}
+              ratio={1.6}
+              accent="#231f20"
+              ink="#5d686b"
+              cursor={
+                <span className="arc-cursor">
+                  <span>View</span>
+                </span>
+              }
+            />
+            <div className="gallery-mobile-carousel" aria-label="Room photos carousel">
+              <div className="gallery-mobile-track">
+                {[...GALLERY, ...GALLERY].map((photo, idx) => {
+                  const realIndex = idx % GALLERY.length;
+                  return (
+                    <button
+                      type="button"
+                      key={`${photo.src}-${idx}`}
+                      className="gallery-mobile-slide"
+                      onClick={() => onPhoto(realIndex)}
+                      aria-label={`View photo: ${photo.title}`}
+                    >
+                      <img src={photo.src} alt={photo.alt} loading="lazy" />
+                      <span className="gallery-mobile-cap">
+                        <strong>{photo.title}</strong>
+                        <small>{photo.tag}</small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
         ) : (
           <div className="gallery-grid">
             {GALLERY_TILES.map((tile) => {

@@ -223,7 +223,7 @@ export default function AdminUsers() {
         </article>
       </div>
 
-      <div className={selected ? "live-columns" : undefined}>
+      <div>
         <div>
           <div className="live-section-head">
             <div>
@@ -264,7 +264,6 @@ export default function AdminUsers() {
                   <option value="">All statuses</option>
                   <option value="active">Active</option>
                   <option value="suspended">Suspended</option>
-                  <option value="archived">Archived</option>
                 </select>
               </label>
               <label>
@@ -355,6 +354,7 @@ export default function AdminUsers() {
                   <thead>
                     <tr>
                       <th>User</th>
+                      <th>Verified</th>
                       <th>Status</th>
                       <th className="is-num">Bookings</th>
                       <th className="is-num">Hours</th>
@@ -383,11 +383,22 @@ export default function AdminUsers() {
                                   {c.email}
                                 </strong>
                                 <small className="live-table-sub">
-                                  User #{c.id} · {c.is_verified ? "Verified" : "Unverified"}
+                                  User #{c.id}
                                   {c.stats?.last_booking_date ? ` · Last ${c.stats.last_booking_date}` : ""}
                                 </small>
                               </div>
                             </div>
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            {c.is_verified ? (
+                              <span title="Verified" aria-label="Verified" style={{ display: "inline-flex", color: "#178259" }}>
+                                <CheckCircle2 size={18} aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <span title="Unverified" aria-label="Unverified" style={{ color: "#9aa8a6", fontWeight: 600 }}>
+                                —
+                              </span>
+                            )}
                           </td>
                           <td>
                             <select
@@ -399,7 +410,6 @@ export default function AdminUsers() {
                             >
                               <option value="active">Active</option>
                               <option value="suspended">Suspended</option>
-                              <option value="archived">Archived</option>
                             </select>
                           </td>
                           <td className="is-num">
@@ -452,7 +462,16 @@ export default function AdminUsers() {
                         </span>
                         <div style={{ minWidth: 0 }}>
                           <h3 className="live-grid-email" title={c.email}>{c.email}</h3>
-                          <span className="live-code-pill">User #{c.id} · {c.is_verified ? "Verified" : "Unverified"}</span>
+                          <span className="live-code-pill">User #{c.id}</span>
+                          {c.is_verified ? (
+                            <span title="Verified" aria-label="Verified" style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle", marginLeft: 6, color: "#178259" }}>
+                              <CheckCircle2 size={15} aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <span title="Unverified" aria-label="Unverified" style={{ marginLeft: 6, fontSize: 11, color: "#8a5612" }}>
+                              Unverified
+                            </span>
+                          )}
                         </div>
                       </div>
                       <span
@@ -503,7 +522,6 @@ export default function AdminUsers() {
                       >
                         <option value="active">Active</option>
                         <option value="suspended">Suspended</option>
-                        <option value="archived">Archived</option>
                       </select>
                       <button
                         type="button"
@@ -549,7 +567,14 @@ export default function AdminUsers() {
         </div>
 
         {selected && (
-          <aside className="live-panel live-detail-panel" aria-label="Customer details">
+          <div
+            className="live-modal-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelected(null);
+            }}
+          >
+          <div className="live-modal-card" role="dialog" aria-modal="true" aria-label="Customer details">
             <div className="live-card-heading">
               <div>
                 <span className="live-code-pill">User #{selected.id}</span>
@@ -631,7 +656,8 @@ export default function AdminUsers() {
                 </ul>
               </div>
             )}
-          </aside>
+          </div>
+          </div>
         )}
       </div>
     </section>
