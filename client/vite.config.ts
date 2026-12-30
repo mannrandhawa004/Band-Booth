@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const { BAND_BOOTH_API_TARGET } = loadEnv(mode, process.cwd(), "BAND_BOOTH_");
-  const target = BAND_BOOTH_API_TARGET?.trim() || "http://localhost:5000";
+  const target = BAND_BOOTH_API_TARGET?.trim() || "https://band-booth-backend.onrender.com";
   const proxy = {
     "/api": { target, changeOrigin: true },
     "/uploads": { target, changeOrigin: true },

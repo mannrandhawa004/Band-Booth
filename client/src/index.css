@@ -3313,6 +3313,31 @@ footer[id] {
 .auth-switch button:hover {
   color: var(--color-ink);
 }
+.auth-forgot-row {
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+.auth-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #006a78;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.auth-back-link:hover:not(:disabled) {
+  color: var(--color-ink);
+}
+.auth-back-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .auth-avatar {
   display: inline-flex;
   align-items: center;
